@@ -67,18 +67,24 @@ describe('photos that stay where they lie', () => {
     expect(result).toMatchObject({ ended: 'finished', again: ['a1'] });
   });
 
-  it('offers to copy them from a stick, and says how much that is', async () => {
-    found = { ...here, copied, onStick: true };
-    const yes = await add([true, true]);
-    expect(yes.copyIn).toBe(true);
-    // First whether, then that it is a lot.
-    expect(yes.questions).toHaveLength(2);
-    for (const q of yes.questions) expect(`${q.words} ${q.more}`).toContain('12 GB');
-    asked = [];
-    const no = await add([false]);
-    expect(no.copyIn).toBe(false);
-    expect(no.questions).toHaveLength(1);
-  });
+  it.each([
+    { onStick: true, onDrive: false },
+    { onStick: false, onDrive: true },
+  ])(
+    'offers to copy them from what is unplugged one day, and says how much that is: %o',
+    async (on) => {
+      found = { ...here, copied, ...on };
+      const yes = await add([true, true]);
+      expect(yes.copyIn).toBe(true);
+      // First whether, then that it is a lot.
+      expect(yes.questions).toHaveLength(2);
+      for (const q of yes.questions) expect(`${q.words} ${q.more}`).toContain('12 GB');
+      asked = [];
+      const no = await add([false]);
+      expect(no.copyIn).toBe(false);
+      expect(no.questions).toHaveLength(1);
+    },
+  );
 
   it('adds nothing when they stop at that question', async () => {
     found = { ...here, copied, onStick: true };

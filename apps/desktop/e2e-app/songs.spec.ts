@@ -8,7 +8,7 @@ import { expect } from '@playwright/test';
 import type { Project } from '@recherish/schema';
 import { write } from '../../../scripts/songs/sound.ts';
 import { standIn, TONES } from '../../../scripts/songs/standIn.ts';
-import { files, newBox, openBox, prints, test } from './app.ts';
+import { copiedIn, files, newBox, openBox, prints, test } from './app.ts';
 
 // How long a song is, FFmpeg finds out behind everything else on the PC: a fifth of a second as a rule, and most of
 // a minute while eight cores have more to do than they can.
@@ -109,7 +109,7 @@ test('a song dropped on the table is in the box, and ends the story', async ({ p
   await again.keyboard.press('Escape');
   await expect.poll(() => saved().theme.songs).toBeUndefined();
   expect(existsSync(join(box, asset?.path ?? ''))).toBe(true);
-  expect(files(box, 'media', 'originals').length).toBe(7);
+  await copiedIn(pc, 7);
 });
 
 /** An MP3 in which nothing is heard. Our FFmpeg reads them and makes none, and an empty one is always the same. */

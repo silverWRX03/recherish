@@ -5,7 +5,7 @@
 //! pulled or put back in the window goes where the story can be seen. Afterwards it is exactly where it
 //! was, and how it was.
 
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError, mpsc};
 use std::time::Duration;
 
@@ -345,7 +345,16 @@ pub fn stay_awake(window: WebviewWindow, on: bool) -> bool {
     on_main(&window, move |_| keep_awake(on)).unwrap_or(false)
 }
 
+/// Whether the page has asked for it, and not to let it rest again.
+static AWAKE: AtomicBool = AtomicBool::new(false);
+
+/// Whether somebody watches a story just now. While it is held, nobody does.
+pub fn is_playing() -> bool {
+    AWAKE.load(Ordering::Relaxed)
+}
+
 fn keep_awake(on: bool) -> bool {
+    AWAKE.store(on, Ordering::Relaxed);
     let ask = if on {
         ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED
     } else {
@@ -467,8 +476,10 @@ mod tests {
     #[test]
     fn windows_is_asked_to_stay_awake_and_then_let_rest() {
         assert!(!keep_awake(true));
+        assert!(is_playing());
         assert!(keep_awake(true));
         assert!(keep_awake(false));
+        assert!(!is_playing());
         assert!(!keep_awake(false));
     }
 }

@@ -740,7 +740,7 @@ export function TableScreen({ project }: { project: Project }) {
   const over = watching ? 'story' : lidOpen ? 'lid' : reading ? 'sheet' : null;
   const adding = useAdding(media, over, closeSheet, onArrived, onSounds);
   const { busy, addFiles } = adding;
-  useKeeping(project, busy);
+  useKeeping(project, busy, watching !== null);
 
   /**
    * A very full box has more in it than its keepsake shows. Whoever misses a photo looks for it here and picks

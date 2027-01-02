@@ -2,14 +2,15 @@
  * A box with more in it than its keepsake shows (Decided #37). A photo somebody asks for comes on top, and it
  * is still there when the box is opened again: nobody else has left for it, and it goes along in the folder.
  */
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, type Page } from '@playwright/test';
+import { storyOnly } from '@recherish/engine';
 import { openFile } from '@recherish/keepsake/file';
 import { parseProject } from '@recherish/schema';
 import { notShown } from '@recherish/themes';
 import { visiblePoint } from '../e2e/helpers.ts';
-import { added, emptyBox, files, type HomePC, openBox, read, test } from './app.ts';
+import { added, copiedIn, emptyBox, files, type HomePC, openBox, read, test } from './app.ts';
 import { type MadeUpFile, madeUpPhotos } from './photos.ts';
 
 test.describe.configure({ timeout: 420_000 });
@@ -70,7 +71,8 @@ test('a photo asked for in a full box is still in the story when the box is open
   const photos = 260;
   let page = await pc.open();
   await emptyBox(page, 'Emma');
-  await pc.drops(page, pc.puts('Pictures', wholeChildhood(photos)));
+  const pictures = pc.puts('Pictures', wholeChildhood(photos));
+  await pc.drops(page, pictures);
   await expect.poll(() => read(folder(pc)).assets.length, { timeout: 180_000 }).toBe(photos);
   await added(page);
   await written(page, pc, photos);
@@ -130,4 +132,23 @@ test('a photo asked for in a full box is still in the story when the box is open
   const { meta: opened, ...same } = boxOf(pc);
   expect(same).toEqual(all);
   expect({ ...opened, updatedAt: '' }).toEqual({ ...meta, updatedAt: '' });
+
+  // Left open for a little, the box has everything in it that its story shows.
+  page = await pc.open();
+  await openBox(page, 'Emma');
+  const story = boxOf(pc);
+  const left = notShown(story);
+  const shown = storyOnly(story).nodes.filter((n) => n.kind !== 'note' && !left.has(n.id));
+  await copiedIn(pc, shown.length);
+  await pc.close();
+
+  // Photos that no story shows stay in their folder. It was thrown away since, and one of them is asked for after all.
+  rmSync(pictures, { recursive: true, maxRetries: 40, retryDelay: 250 });
+  page = await pc.open();
+  await openBox(page, 'Emma');
+  const gone = await pickUpOneOf(page, [...notShown(boxOf(pc))]);
+  await tool(page, 'Show it').click();
+  await expect(page.locator('.gentle')).toContainText('isn’t where it was', { timeout: 60_000 });
+  // It is shown as well as it can be: as small as on the table.
+  expect([...notShown(boxOf(pc))]).not.toContain(gone);
 });

@@ -4,7 +4,6 @@ use std::cmp::Reverse;
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::{self, Read};
-use std::os::windows::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::channel;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -14,13 +13,13 @@ use std::time::{Duration, Instant};
 use serde::Serialize;
 use time::OffsetDateTime;
 use uuid::Uuid;
-use windows_sys::Win32::Storage::FileSystem::GetDriveTypeW;
 
 use crate::backups;
 use crate::check::{Checked, check, with_id};
 use crate::disk::{
     A_WHILE, Disk, NEW, beside, is_real_file, is_real_folder, is_worn, patiently, patiently_for,
 };
+use crate::drives::is_stick;
 use crate::error::{Doing, Error, Result};
 use crate::lying::{Lies, Lying};
 use crate::messages::{self, Message, Note, Recording, Sounds};
@@ -1275,28 +1274,11 @@ fn answer(disk: &Disk, folder: &Path) -> Answer {
     }
 }
 
-/// What Windows calls a stick or a card.
-const DRIVE_REMOVABLE: u32 = 2;
-const DRIVE_CDROM: u32 = 5;
-
-/// Whether what lies here is gone as soon as somebody pulls a stick or a card out, or takes a disc. A large drive with
-/// a cable says of itself that it stays.
-pub fn can_be_taken_out(path: &Path) -> bool {
-    matches!(kind_of_drive(path), DRIVE_REMOVABLE | DRIVE_CDROM)
-}
-
-fn kind_of_drive(path: &Path) -> u32 {
-    let root = path.ancestors().last().unwrap_or(path);
-    let wide: Vec<u16> = root.as_os_str().encode_wide().chain([0]).collect();
-    // SAFETY: a path that ends in a zero, and it is only read.
-    unsafe { GetDriveTypeW(wide.as_ptr()) }
-}
-
 fn drive_of(remembered: &Remembered, folder: &Path) -> Drive {
     if remembered.is_beside(folder) {
         return Drive::Own;
     }
-    if kind_of_drive(folder) == DRIVE_REMOVABLE {
+    if is_stick(folder) {
         Drive::Stick
     } else {
         Drive::Other

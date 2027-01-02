@@ -191,9 +191,12 @@ pub struct ImportResult {
     #[serde(skip)]
     pub turned_away: Vec<TurnedAway>,
     /// Where each of them lies, and each of the duplicates, for `Library::remember`. It goes nowhere else: a path is
-    /// private.
+    /// private. Those that were copied in from a folder that is cleared away aren't here.
     #[serde(skip)]
     pub lies: Vec<Lies>,
+    /// The duplicates in such a folder. If one of them can't be had anywhere else, it has to be copied in as well.
+    #[serde(skip)]
+    pub passing: Vec<Lies>,
 }
 
 /// One file dealt with. They come from several threads, in the order they are finished.
@@ -227,8 +230,8 @@ pub struct Adding<'a> {
     pub known: &'a HashSet<String>,
     /// How large those are that aren't in the box itself. Only to save work: others of that size may be the same.
     pub known_sizes: HashSet<u64>,
-    /// Copy everything into the box too, whole: for what is on a stick, or for who wants it so. Otherwise nothing is
-    /// written there.
+    /// Copy everything into the box too, whole: for what is on a stick, or for who wants it so. Otherwise only what
+    /// would be gone before long is written there.
     pub copy_in: bool,
     pub helper: &'a dyn Helper,
     pub disk: &'a dyn Disk,
@@ -296,6 +299,8 @@ struct Run<'a> {
     claims: Claims,
     gate: Gate,
     turns: Turns,
+    /// Something is written in each of these.
+    folders: Vec<&'a PathBuf>,
     tally: Mutex<Tally>,
 }
 
@@ -306,6 +311,7 @@ struct Tally {
     assets: Vec<(usize, Asset)>,
     away: Vec<(usize, TurnedAway)>,
     lies: Vec<(usize, Lies)>,
+    passing: Vec<(usize, Lies)>,
     live: Vec<(usize, LivePair)>,
     failed: Option<Ended>,
 }
@@ -362,12 +368,12 @@ impl<'a> Adding<'a> {
             ),
             gate: Gate::new(self.memory),
             turns: Turns::new(files.iter().map(|f| f.kind), threads),
+            folders: self.written_to(files),
             tally: Mutex::default(),
         };
-        let folders = self.written_to();
-        match folders.iter().try_for_each(std::fs::create_dir_all) {
+        match run.folders.iter().try_for_each(std::fs::create_dir_all) {
             Ok(()) => {
-                folders.iter().for_each(|f| sweep(f));
+                run.folders.iter().for_each(|f| sweep(f));
                 std::thread::scope(|s| {
                     for _ in 0..run.turns.threads {
                         s.spawn(|| self.work(files, &run, tell));
@@ -385,6 +391,7 @@ impl<'a> Adding<'a> {
         tally.away.sort_by_key(|(place, _)| *place);
         tally.live.sort_by_key(|(place, _)| *place);
         tally.lies.sort_by_key(|(place, _)| *place);
+        tally.passing.sort_by_key(|(place, _)| *place);
         let mut folders = HashMap::new();
         let came = tally.assets.iter().map(|(place, asset)| {
             let file = &files[*place];
@@ -412,13 +419,20 @@ impl<'a> Adding<'a> {
             live: tally.live.into_iter().map(|(_, l)| l).collect(),
             turned_away: tally.away.into_iter().map(|(_, a)| a).collect(),
             lies: tally.lies.into_iter().map(|(_, l)| l).collect(),
+            passing: tally.passing.into_iter().map(|(_, l)| l).collect(),
         }
     }
 
+    /// Whether a file is copied into the box as well.
+    fn copies_in(&self, file: &Incoming) -> bool {
+        self.copy_in || file.passing
+    }
+
     /// The folders something is written in.
-    fn written_to(&self) -> Vec<&'a PathBuf> {
+    fn written_to(&self, files: &[Incoming]) -> Vec<&'a PathBuf> {
         let Places { originals, cache } = self.places;
-        let originals = self.copy_in.then_some(originals);
+        let any = self.copy_in || files.iter().any(|f| f.passing);
+        let originals = any.then_some(originals);
         originals.into_iter().chain([cache]).collect()
     }
 
@@ -465,7 +479,9 @@ impl<'a> Adding<'a> {
                 }) => {
                     let done = count(&|t| {
                         t.assets.push((place, asset.clone()));
-                        t.lies.push((place, lies.clone()));
+                        if !file.passing {
+                            t.lies.push((place, lies.clone()));
+                        }
                     });
                     let asset = &asset;
                     say(
@@ -479,7 +495,11 @@ impl<'a> Adding<'a> {
                 Err(NotAdded::Duplicate(lies)) => {
                     let done = count(&|t| {
                         t.duplicates += 1;
-                        t.lies.push((place, lies.clone()));
+                        let lie = match file.passing {
+                            true => &mut t.passing,
+                            false => &mut t.lies,
+                        };
+                        lie.push((place, lies.clone()));
                     });
                     say(done, Step::Duplicate(&file.path));
                 }
@@ -519,7 +539,7 @@ impl<'a> Adding<'a> {
                     let mut folders = folders.iter();
                     folders.all(|f| takes_files(f, self.disk, &wait))
                 };
-                let others_can = !stopped() && all_take(&self.written_to());
+                let others_can = !stopped() && all_take(&run.folders);
                 if stopped() {
                     NotAdded::Stopped
                 } else if others_can {
@@ -650,7 +670,8 @@ impl<'a> Adding<'a> {
             bytes,
             pieces: lies,
         };
-        if file.kind == Kind::Photo && !self.copy_in && file.bytes <= HELD {
+        let copies_in = self.copies_in(file);
+        if file.kind == Kind::Photo && !copies_in && file.bytes <= HELD {
             let (bytes, hash) = read_whole(&pieces, file.bytes, &over)?;
             let is_new = turn.claim(&hash);
             let lies = lies(hash, bytes.len() as u64);
@@ -664,7 +685,7 @@ impl<'a> Adding<'a> {
                 Err(NotAdded::Duplicate(lies))
             };
         }
-        let folder = if self.copy_in {
+        let folder = if copies_in {
             Some(&self.places.originals)
         } else {
             let in_one = file.inside.is_none() && file.more.is_empty();
@@ -774,7 +795,7 @@ impl<'a> Adding<'a> {
             made.0.push(path);
         }
         let name = format!("{id}.{}", file.ending);
-        if let Some(part) = part.filter(|_| self.copy_in) {
+        if let Some(part) = part.filter(|_| self.copies_in(file)) {
             part.keep(&self.places.originals.join(&name), &wait)
                 .map_err(NotAdded::CantWrite)?;
         }

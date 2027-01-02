@@ -69,6 +69,13 @@ pub(crate) struct InZip {
     at: usize,
 }
 
+impl InZip {
+    /// The zip it is in.
+    pub fn zip(&self) -> &Path {
+        &self.zip.path
+    }
+}
+
 /// A file as the zip lists it.
 pub(crate) struct Entry {
     /// Its folders and its name, with a backslash between them. Only ever to tell files apart, and never

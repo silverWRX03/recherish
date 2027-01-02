@@ -22,6 +22,7 @@ mod add;
 mod bare;
 mod camera;
 mod claims;
+mod cleared;
 mod copy;
 mod dates;
 mod gate;

@@ -325,25 +325,54 @@ impl Library {
             if !self.is_still_it(id, &lies) {
                 continue;
             }
-            if !self.disk.has_room(&home.folder, lies.bytes) {
-                return Err(Error::NoRoom);
-            }
-            let new = Incoming::begin(&self.disk, &home.folder)?;
-            match self.read_into(new, name, &lies, stopped) {
-                Ok(()) => {
-                    // These did their part.
-                    let _ = fs::remove_file(home.cache.join(WHOLE).join(name));
-                    for part in parts_of(&home, stem(name)) {
-                        let _ = fs::remove_file(part.path);
-                    }
-                    return Ok(Kept::Copied);
-                }
-                Err(Broke::Writing(why)) => return Err(why),
-                Err(Broke::Stopped) => return Ok(Kept::Stopped),
-                Err(Broke::Reading) => {}
+            match self.copied_from(&lies, &home, name, stopped)? {
+                Kept::Nowhere => {}
+                kept => return Ok(kept),
             }
         }
         Ok(Kept::Nowhere)
+    }
+
+    /// The same, but from this very place, which isn't remembered: it is cleared away before long.
+    pub fn keep_from(
+        &self,
+        id: BoxId,
+        name: &str,
+        lies: &Lies,
+        stopped: &dyn Fn() -> bool,
+    ) -> Result<Kept> {
+        let name = file_name(name)?;
+        let home = self.place_of(id)?;
+        if in_box(&home, name).is_some() {
+            return Ok(Kept::There);
+        }
+        self.copied_from(lies, &home, name, stopped)
+    }
+
+    fn copied_from(
+        &self,
+        lies: &Lies,
+        home: &Home,
+        name: &str,
+        stopped: &dyn Fn() -> bool,
+    ) -> Result<Kept> {
+        if !self.disk.has_room(&home.folder, lies.bytes) {
+            return Err(Error::NoRoom);
+        }
+        let new = Incoming::begin(&self.disk, &home.folder)?;
+        match self.read_into(new, name, lies, stopped) {
+            Ok(()) => {
+                // These did their part.
+                let _ = fs::remove_file(home.cache.join(WHOLE).join(name));
+                for part in parts_of(home, stem(name)) {
+                    let _ = fs::remove_file(part.path);
+                }
+                Ok(Kept::Copied)
+            }
+            Err(Broke::Writing(why)) => Err(why),
+            Err(Broke::Stopped) => Ok(Kept::Stopped),
+            Err(Broke::Reading) => Ok(Kept::Nowhere),
+        }
     }
 
     /// How many bytes a photo or movie has, wherever it is whole. Nothing is taken out of a zip for that.

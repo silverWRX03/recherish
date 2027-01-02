@@ -9,13 +9,14 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use boxes::{can_be_taken_out, open_source};
+use boxes::{Loose, loose, on_one_drive, open_source};
 use rayon::prelude::*;
 use windows_sys::Win32::Storage::FileSystem::{
     FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_HIDDEN, FILE_ATTRIBUTE_OFFLINE,
     FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS, FILE_ATTRIBUTE_RECALL_ON_OPEN, FILE_ATTRIBUTE_SYSTEM,
 };
 
+use crate::cleared::{self, Cleared};
 use crate::dates::{Clock, js_milliseconds, windows_time};
 use crate::kinds::{Kind, Sorted, disc_piece, sort};
 use crate::movie::{MovieRecord, read_movie};
@@ -58,6 +59,12 @@ impl Stop {
 pub trait Attributes: Sync {
     /// `listed` is what the folder's own listing said. Reading that never opens the file.
     fn of(&self, path: &Path, listed: u32) -> u32;
+
+    /// The folders on this PC that are cleared away by themselves. Tests put their photos in just those, and say of
+    /// others that they are.
+    fn cleared(&self) -> Vec<PathBuf> {
+        cleared::of_this_pc()
+    }
 }
 
 /// This PC: its files' real attributes here, and its real drives in [`crate::Disk`].
@@ -83,6 +90,9 @@ pub struct Incoming {
     pub modified: i64,
     /// Its contents are still online: opening it would download it.
     pub in_cloud: bool,
+    /// It lies where it is cleared away before long: dragged out of an open zip or a mail, say, or thrown away already.
+    /// It is copied into the box, whatever becomes of the others.
+    pub passing: bool,
     /// A photo of the same name beside this movie. If the movie is short, the two are a Live Photo.
     pub(crate) beside: Option<PathBuf>,
     /// What the copy in the box ends with.
@@ -154,11 +164,17 @@ impl Found {
         sum
     }
 
-    /// Whether any of it lies on a stick, a card or a disc: what stays there is gone with it.
-    pub fn can_be_taken_out(&self) -> bool {
+    /// Whether any of it lies on a stick, or on a drive with a cable: what stays there is gone with it. Not where the
+    /// box lies there too.
+    pub fn loose(&self, the_box: &Path) -> Option<Loose> {
         let drives = self.files.iter().filter_map(|f| f.path.ancestors().last());
         let drives: HashSet<&Path> = drives.collect();
-        drives.into_iter().any(can_be_taken_out)
+        let elsewhere = drives.into_iter().filter(|d| !on_one_drive(d, the_box));
+        let all: Vec<Loose> = elsewhere.filter_map(loose).collect();
+        let first = all.first().copied();
+        all.contains(&Loose::Stick)
+            .then_some(Loose::Stick)
+            .or(first)
     }
 
     /// The same without the files still online, when the answer is "Skip them".
@@ -212,6 +228,7 @@ fn look_through(
         clock: Clock::here(),
         stop,
     };
+    let mut cleared = Cleared::new(attributes.cleared());
     rayon::scope(|s| {
         for (at, path) in dropped.iter().enumerate() {
             let path = to_the_letter(path.clone());
@@ -223,6 +240,7 @@ fn look_through(
             };
             match listed(&path) {
                 Ok(l) if l.attributes & FILE_ATTRIBUTE_DIRECTORY == 0 => {
+                    cleared.next(path.parent().unwrap_or(&path));
                     if is_zip(&path) {
                         let walk = &walk;
                         s.spawn(move |_| walk.zip(at, &path, l, true));
@@ -232,6 +250,7 @@ fn look_through(
                 }
                 // A folder, or a whole drive, which is in no folder's listing.
                 _ => {
+                    cleared.next(&path);
                     let walk = &walk;
                     s.spawn(move |s| walk.folder(s, at, path));
                 }
@@ -243,7 +262,7 @@ fn look_through(
         .into_inner()
         .unwrap_or_else(PoisonError::into_inner);
     seen.par_sort_by(|a, b| (a.dropped, &a.path).cmp(&(b.dropped, &b.path)));
-    let mut found = sort_out(seen, attributes);
+    let mut found = sort_out(seen, attributes, &cleared);
     let closed = walk.closed.into_inner();
     let mut closed = closed.unwrap_or_else(PoisonError::into_inner);
     closed.sort();
@@ -386,7 +405,7 @@ impl Walk<'_> {
     }
 }
 
-fn sort_out(seen: Vec<Seen>, attributes: &dyn Attributes) -> Found {
+fn sort_out(seen: Vec<Seen>, attributes: &dyn Attributes, cleared: &Cleared) -> Found {
     let mut found = Found::default();
     // Where in `files` each disc's recordings are.
     let mut discs: HashMap<(usize, PathBuf, u32), usize> = HashMap::new();
@@ -436,8 +455,10 @@ fn sort_out(seen: Vec<Seen>, attributes: &dyn Attributes) -> Found {
                     }
                     discs.insert(disc, found.files.len());
                 }
+                let file = inside.as_ref().map_or(&*path, InZip::zip);
                 found.files.push(Incoming {
                     in_cloud,
+                    passing: cleared.has(dropped, file),
                     path,
                     name,
                     kind,

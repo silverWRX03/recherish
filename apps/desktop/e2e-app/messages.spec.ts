@@ -255,7 +255,8 @@ test('said again, or taken away, the one before goes into the bin when the box i
   await page.evaluate((id) => window.talking.boxClosed(id), id);
   expect(sounds(folder)).toEqual([second]);
   expect(files(pc.home, 'bin')).toEqual([first]);
-  expect(files(originals(folder))).toHaveLength(3);
+  // And the two photos beside it.
+  await expect.poll(() => files(originals(folder)).length, { timeout: 40_000 }).toBe(3);
 });
 
 test('a box is thrown away while somebody speaks, and nothing hangs', async ({ pc }) => {
@@ -402,7 +403,8 @@ test('recordings they already have come in as they are, and all of them play', a
   });
 
   // What isn't a sound, whatever it is called, stays outside.
-  const before = files(originals(folder));
+  const heard = () => files(originals(folder)).filter((f) => !/\.(png|jpg)$/.test(f));
+  const before = heard();
   const fake = join(
     pc.puts('odd', [{ name: 'x.mp3', mimeType: '', buffer: Buffer.from('no') }]),
     'x.mp3',
@@ -414,7 +416,7 @@ test('recordings they already have come in as they are, and all of them play', a
     held as number,
   ] as const);
   await expect(no).rejects.toThrow();
-  expect(files(originals(folder))).toEqual(before);
+  expect(heard()).toEqual(before);
 });
 
 test('an hour is spoken, and the memory stays as it was', async ({ pc }) => {

@@ -31,6 +31,7 @@ use crate::diary;
 use crate::filming::Filming;
 use crate::keepsakes::{Saving, lock, stem};
 use crate::movies::{Movies, at_most, plays};
+use crate::showing::is_playing;
 use crate::turns::Turns;
 
 /// A movie up to this size goes in whole: as much as ten photos or a hundred, and nobody has to wonder later where the
@@ -221,6 +222,12 @@ pub async fn keep_shown(
                 }
                 counts()
             };
+            let unwatched = || {
+                while goes_on() && is_playing() {
+                    thread::sleep(LOOK_AGAIN);
+                }
+                goes_on()
+            };
             let library = app.state::<Boxes>().library();
             let work = Work {
                 keeping: &keeping,
@@ -228,6 +235,7 @@ pub async fn keep_shown(
                 id,
                 larger: &|name| copies_in_box(&app, &library, id, name, Sizes::All),
                 goes_on: &goes_on,
+                unwatched: &unwatched,
                 stop,
             };
             work.keep(&shown, all)
@@ -249,6 +257,8 @@ struct Work<'a> {
     larger: &'a (dyn Fn(&str) -> Answer<()> + Sync),
     /// Asked before each photo. It waits while the PC is busy with something else; false when this is over.
     goes_on: &'a (dyn Fn() -> bool + Sync),
+    /// The same, but it also waits while a story plays: the photos that are shown come from the same drive.
+    unwatched: &'a dyn Fn() -> bool,
     stop: &'a Stop,
 }
 
@@ -332,8 +342,8 @@ impl Work<'_> {
         Ok(Copied { ended, nowhere })
     }
 
-    fn goes_on(&self) -> Result<(), Ends> {
-        if (self.goes_on)() {
+    fn may_copy(&self) -> Result<(), Ends> {
+        if (self.unwatched)() {
             Ok(())
         } else {
             Err(Ends::Stopped)
@@ -341,7 +351,7 @@ impl Work<'_> {
     }
 
     /// The largest small copies, which Watch shows, of the photos that have none yet: first, as the story may be
-    /// watched any moment, and with half the PC.
+    /// watched any moment or is already, and with half the PC.
     fn make_larger(&self, photos: &[&str]) -> Result<(), Ends> {
         let has = |name: &str| {
             let copy = self
@@ -368,12 +378,16 @@ impl Work<'_> {
                 s.spawn(work);
             }
         });
-        self.goes_on()
+        if (self.goes_on)() {
+            Ok(())
+        } else {
+            Err(Ends::Stopped)
+        }
     }
 
     /// Puts all of it in the box.
     fn whole(&self, name: &str, nowhere: &mut Vec<String>) -> Result<(), Ends> {
-        self.goes_on()?;
+        self.may_copy()?;
         let _quietly = Quietly::now();
         let stopped = || self.stop.asked();
         match self.library.keep_whole(self.id, name, &stopped)? {
@@ -387,7 +401,7 @@ impl Work<'_> {
     /// Puts a movie in the box: all of a short one, or one that takes no more room than its parts would, and of any other
     /// what plays.
     fn movie(&self, name: &str, scenes: &[Span], nowhere: &mut Vec<String>) -> Result<(), Ends> {
-        self.goes_on()?;
+        self.may_copy()?;
         let parts = self.library.parts(self.id, name)?;
         let parts: Vec<Span> = parts.iter().map(|p| (p.from, p.to)).collect();
         // The part that has this scene already.
@@ -414,22 +428,25 @@ impl Work<'_> {
         }
         let mut wanted: Vec<Span> = scenes.iter().filter_map(part_of).collect();
         for part in around(&missing) {
-            self.goes_on()?;
-            self.cut(name, part)?;
+            self.may_copy()?;
+            if !self.cut(name, part)? {
+                nowhere.push(stem(name).to_owned());
+                return Ok(());
+            }
             wanted.push(part);
         }
         Ok(self.library.let_parts_go(self.id, name, &wanted)?)
     }
 
     /// Keeps a part of a movie. One that can't be cut out couldn't be played in a keepsake either: there its still
-    /// takes its place, and that is in the box.
-    fn cut(&self, name: &str, part: Span) -> Result<(), Ends> {
+    /// takes its place, and that is in the box. False when the movie is gone, with the stick it was on perhaps.
+    fn cut(&self, name: &str, part: Span) -> Result<bool, Ends> {
         let Some(ffmpeg) = &self.keeping.ffmpeg else {
-            return Ok(());
+            return Ok(true);
         };
         let this = (self.id, name.to_owned(), part);
         if self.keeping.seen().hopeless.contains(&this) {
-            return Ok(());
+            return Ok(true);
         }
         let stopped = || self.stop.asked();
         let make = |to: &Path| -> Result<(), Broke> {
@@ -438,20 +455,25 @@ impl Work<'_> {
             let seconds = |ms: u32| f64::from(ms) / 1000.0;
             let shown = seconds(part.0)..seconds(part.1);
             ffmpeg.copy(&movie, Some(&shown), Sounding::AsItIs, to, &stopped)?;
-            Ok(plays(ffmpeg, to, &stopped)?)
+            plays(ffmpeg, to, &stopped)?;
+            // FFmpeg takes a stick that is pulled out meanwhile for the movie's end.
+            self.library.original(self.id, name)?;
+            Ok(())
         };
         let kept = self
             .library
             .keep_part(self.id, name, part, takes(&part), make);
         match kept {
-            Ok(()) => Ok(()),
+            Ok(()) => Ok(true),
+            Err(Broke::Box(Error::NoSuchFile)) => Ok(false),
             Err(Broke::Box(why)) => Err(why.into()),
             Err(Broke::Movie(Failed::Stopped)) => Err(Ends::Stopped),
+            Err(Broke::Movie(_)) if self.library.original(self.id, name).is_err() => Ok(false),
             Err(Broke::Movie(why)) => {
                 eprintln!("{name}: what plays of it can't be kept: {why:?}");
                 diary::note("what plays of a movie can't be kept", [(&why).into()]);
                 self.keeping.seen().hopeless.insert(this);
-                Ok(())
+                Ok(true)
             }
         }
     }
@@ -466,7 +488,7 @@ impl Work<'_> {
                 if known.contains(&copy) || self.library.is_in_box(self.id, name)? {
                     continue;
                 }
-                self.goes_on()?;
+                self.may_copy()?;
                 let _quietly = Quietly::now();
                 if self.library.keep_small(self.id, &copy)? {
                     known.insert(copy);
@@ -694,6 +716,7 @@ pub mod tests {
             id,
             larger: &larger,
             goes_on,
+            unwatched: goes_on,
             stop: &Stop::default(),
         };
         work.keep(shown, all)
@@ -801,6 +824,42 @@ pub mod tests {
     }
 
     #[test]
+    fn while_somebody_watches_only_what_they_will_see_is_made_ready() {
+        let family = Family::new(None);
+        let names = ["1.jpg", "2.jpg", "3.jpg"].map(|p| family.photo(p));
+        let shown = names.each_ref().map(|name| photo(name));
+        let has_large = |name: &String| {
+            let copy = thumb_name(stem(name), 1280);
+            let copy = family.library.small_copy(family.id, &copy);
+            copy.unwrap().is_some()
+        };
+        let work = |unwatched: &dyn Fn() -> bool| {
+            let work = Work {
+                keeping: &family.keeping,
+                library: &family.library,
+                id: family.id,
+                larger: &|name| {
+                    let copy = thumb_name(stem(name), 1280);
+                    Ok(family.library.put_small_copy(family.id, &copy, b"large")?)
+                },
+                goes_on: &|| true,
+                unwatched,
+                stop: &Stop::default(),
+            };
+            work.keep(&shown, false).unwrap().ended
+        };
+        // It would wait here until the story is over.
+        let over = work(&|| {
+            assert!(names.iter().all(has_large));
+            assert!(family.box_has("originals").is_empty());
+            false
+        });
+        assert_eq!(over, Ended::Stopped);
+        assert_eq!(work(&|| true), Ended::Done);
+        assert_eq!(family.box_has("originals"), sorted(names.clone()));
+    }
+
+    #[test]
     fn of_a_long_movie_only_what_plays_goes_in() {
         let Some(ffmpeg) = ours() else {
             return;
@@ -886,6 +945,35 @@ pub mod tests {
         assert_eq!(family.box_has("originals"), [cake]);
         assert!(family.box_has("parts").is_empty());
         assert_eq!(family.box_has("small"), [thumb_name(stem(&torn), 480)]);
+    }
+
+    #[test]
+    fn a_stick_pulled_out_leaves_nothing_half_done() {
+        let Some(ffmpeg) = ours() else {
+            return;
+        };
+        let family = Family::new(Some(ffmpeg));
+        let tape = family.movie("tape.mp4", Some(13 << 30));
+        let shown = [scene(&tape, 20_000, 26_000)];
+        let (stick, pocket) = (family.at("tape.mp4"), family.at("in a pocket.mp4"));
+        // Asked before the photos, before the movie, and right before it is cut.
+        let asked = AtomicU32::new(0);
+        let kept = family.keep(&shown, false, &|| {
+            if asked.fetch_add(1, Relaxed) == 2 {
+                fs::rename(&stick, &pocket).unwrap();
+            }
+            true
+        });
+        assert_eq!(asked.load(Relaxed), 4);
+        assert_eq!(kept.ended, Ended::Done);
+        assert_eq!(kept.nowhere, [stem(&tape)]);
+        assert!(family.box_has("parts").is_empty());
+
+        // In again, it is done after all.
+        fs::rename(&pocket, &stick).unwrap();
+        let kept = family.keep(&shown, false, &|| true);
+        assert!(kept.nowhere.is_empty());
+        assert_eq!(family.box_has("parts").len(), 1);
     }
 
     #[test]

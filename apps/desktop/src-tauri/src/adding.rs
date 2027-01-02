@@ -13,12 +13,12 @@ use std::sync::mpsc::{RecvTimeoutError, SyncSender, sync_channel};
 use std::sync::{Mutex, MutexGuard, PoisonError, TryLockError};
 use std::time::{Duration, Instant};
 
-use boxes::{BoxId, Error, Library, Lies};
+use boxes::{BoxId, Error, Kept, Library, Lies, Loose};
 use recherish_ffmpeg::{Failed, Ffmpeg};
 use recherish_indexer::{
-    Adding, Ended, Found, Helper, ImportResult, MovieRecord, Pc, Picture, Places, Progress, Room,
-    Seen, Sizes, Step, Stop, Why as NotOpened, check_room, copies_again, look, look_and_download,
-    playable_now, still_moment,
+    Adding, Attributes, Ended, Found, Helper, ImportResult, MovieRecord, Pc, Picture, Places,
+    Progress, Room, Seen, Sizes, Step, Stop, Why as NotOpened, check_room, copies_again, look,
+    look_and_download, playable_now, still_moment,
 };
 use serde::{Deserialize, Serialize};
 use tauri::ipc::{Channel, Request};
@@ -228,6 +228,8 @@ pub struct Looked {
     copied: Takes,
     /// Some of it is on a stick, a card or a disc, and is gone with it unless it is copied in.
     on_stick: bool,
+    /// The same of a large drive that hangs on a cable.
+    on_drive: bool,
     /// Songs among it, which aren't added with the photos.
     songs: usize,
 }
@@ -259,7 +261,7 @@ pub async fn look_through(held: u32, id: String, download: bool, app: AppHandle)
         let hands = app.state::<Hands>();
         let (paths, stop) = hands.paths(held)?;
         let look = if download { look_and_download } else { look };
-        let found = look(&paths, &Pc, &stop);
+        let found = look(&paths, &Here, &stop);
         let places = places(&app.state::<Boxes>().library(), &id, false)?;
         let mut looked = weigh(&found, &places);
         looked.boxes = paths.iter().all(|p| is_box(p));
@@ -319,6 +321,7 @@ fn weigh(found: &Found, places: &Places) -> Looked {
         Takes { room, bytes }
     };
     let online = found.in_cloud();
+    let loose = loose(found, &places.originals);
     Looked {
         files: found.files.len(),
         boxes: false,
@@ -331,7 +334,8 @@ fn weigh(found: &Found, places: &Places) -> Looked {
         },
         staying: takes(false),
         copied: takes(true),
-        on_stick: on_stick(found),
+        on_stick: loose == Some(Loose::Stick),
+        on_drive: loose == Some(Loose::Cable),
         songs: found.songs,
     }
 }
@@ -339,10 +343,31 @@ fn weigh(found: &Found, places: &Places) -> Looked {
 /// A test has no stick to put in. It says which folder is one.
 const TEST_STICK: &str = "RECHERISH_TEST_STICK";
 
-fn on_stick(found: &Found) -> bool {
+fn loose(found: &Found, the_box: &Path) -> Option<Loose> {
     match std::env::var_os(TEST_STICK).filter(|_| crate::window::testing()) {
-        Some(stick) => found.files.iter().any(|f| f.path.starts_with(&stick)),
-        None => found.can_be_taken_out(),
+        Some(stick) => {
+            let is_there = found.files.iter().any(|f| f.path.starts_with(&stick));
+            is_there.then_some(Loose::Stick)
+        }
+        None => found.loose(the_box),
+    }
+}
+
+/// This PC. Only the tests have their photos in a folder that is cleared away by itself: they say which one is.
+struct Here;
+
+const TEST_CLEARED: &str = "RECHERISH_TEST_CLEARED";
+
+impl Attributes for Here {
+    fn of(&self, path: &Path, listed: u32) -> u32 {
+        Pc.of(path, listed)
+    }
+
+    fn cleared(&self) -> Vec<PathBuf> {
+        match std::env::var_os(TEST_CLEARED).filter(|_| crate::window::testing()) {
+            Some(folder) => vec![folder.into()],
+            None => Pc.cleared(),
+        }
     }
 }
 
@@ -393,7 +418,8 @@ pub struct Added {
 }
 
 /// Adds what was found to the box. It stays where it lies, which is remembered, unless it is to be `copy_in`: then all
-/// of it is copied into the box, whole. `known` is the fingerprint of everything in it already.
+/// of it is copied into the box, whole. What would be gone from there before long is copied in either way. `known` is the
+/// fingerprint of everything in it already.
 #[tauri::command]
 pub async fn add_held(
     held: u32,
@@ -427,11 +453,12 @@ fn add(
     tell: Channel<Told>,
     hands: &Hands,
 ) -> Answer<Added> {
-    let places = &places(library, id, copy_in)?;
-    let id = BoxId::parse(id)?;
     let _one_at_a_time = lock(&hands.adding);
     let (_, stop) = hands.paths(held)?;
     let found = take_found(hands, held)?;
+    let to_copy = copy_in || found.files.iter().any(|f| f.passing);
+    let places = &places(library, id, to_copy)?;
+    let id = BoxId::parse(id)?;
     let helpers = Helpers {
         ffmpeg: hands.ffmpeg.as_ref(),
         page: Some(Page {
@@ -466,7 +493,14 @@ fn add(
     let mut again = library.remember(id, lies)?;
     let new: HashSet<&str> = result.assets.iter().map(|a| &*a.id).collect();
     again.retain(|asset| !new.contains(&**asset));
-    if copy_in && let Err(why) = copy_known(library, id, &there, &stop) {
+    let copied = match copy_in {
+        true => copy_known(library, id, &there, &stop),
+        false => Ok(()),
+    };
+    let passing = std::mem::take(&mut result.passing);
+    let copied = copied.and_then(|()| copy_passing(library, id, passing, &stop));
+    let copied = copied.map(|more| again.extend(more));
+    if let Err(why) = copied {
         // What is new is there all the same.
         eprintln!("a photo that was known can't be copied in: {why}");
         diary::note("a photo that was known can't be copied in", [(&why).into()]);
@@ -491,6 +525,33 @@ fn copy_known(
         }
     }
     Ok(())
+}
+
+/// Those that were known before, and lie now where they are cleared away before long. What can't be had anywhere else is
+/// copied in from there. Gives the ids of these.
+fn copy_passing(
+    library: &Library,
+    id: BoxId,
+    passing: Vec<Lies>,
+    stop: &Stop,
+) -> boxes::Result<Vec<String>> {
+    let mut again = Vec::new();
+    if passing.is_empty() {
+        return Ok(again);
+    }
+    let passing: HashMap<String, Lies> = passing.into_iter().map(|l| (l.asset(), l)).collect();
+    for asset in library.assets(id)? {
+        let Some(lies) = passing.get(stem(&asset.name)) else {
+            continue;
+        };
+        if stop.asked() || library.bytes_of(id, &asset.name).is_ok() {
+            continue;
+        }
+        if library.keep_from(id, &asset.name, lies, &|| stop.asked())? == Kept::Copied {
+            again.push(lies.asset());
+        }
+    }
+    Ok(again)
 }
 
 /// Who opens what `crates/indexer` can't: FFmpeg every movie, and the page the few newer kinds of
@@ -702,6 +763,100 @@ mod tests {
         bmp
     }
 
+    /// Where the tests put things is just such a folder.
+    struct Clears(Vec<PathBuf>);
+
+    impl Attributes for Clears {
+        fn of(&self, _: &Path, listed: u32) -> u32 {
+            listed
+        }
+
+        fn cleared(&self) -> Vec<PathBuf> {
+            self.0.clone()
+        }
+    }
+
+    /// A box for the tests, and what is in its `media/originals`.
+    fn a_box(home: &Path) -> (Library, String, PathBuf) {
+        let place = Place {
+            boxes: home.join("boxes"),
+            cache: home.join("cache"),
+        };
+        let library = Library::new(place, Vec::new())
+            .finding(home.join("lying"), recherish_indexer::from_zip);
+        let text = include_str!("../../../../fixtures/boxes/0.0.1.json");
+        let id = library.create(text, now()).unwrap();
+        let originals = library.folders(id, false).unwrap().0;
+        (library, id.to_string(), originals)
+    }
+
+    /// Whoever drags photos out of an open zip drops files that are gone soon after.
+    #[test]
+    fn what_is_cleared_away_before_long_is_whole_in_the_box() {
+        let temp = tempfile::tempdir().unwrap();
+        let (library, id, originals) = a_box(temp.path());
+        let (passing, pictures) = (temp.path().join("Temp"), temp.path().join("Pictures"));
+        let hands = Hands::default();
+        let clears = Clears(vec![passing.clone()]);
+        let drop = |known: &HashSet<String>| {
+            let held = hands.hold(Vec::new());
+            let found = look(
+                &[passing.clone(), pictures.clone()],
+                &clears,
+                &Stop::default(),
+            );
+            keep_found(&hands, held, found).unwrap();
+            let tell = Channel::new(|_| Ok(()));
+            add(held, &library, &id, known, false, tell, &hands).unwrap()
+        };
+        let photo = |blue: u8| {
+            let mut photo = a_picture();
+            photo[54] = blue;
+            photo
+        };
+        let put = |folder: &Path, day: u8| {
+            fs::create_dir_all(folder).unwrap();
+            let name = format!("201206{day}_120000.bmp");
+            fs::write(folder.join(name), photo(day)).unwrap();
+        };
+        put(&passing, 15);
+        put(&passing, 16);
+        put(&pictures, 17);
+        let added = drop(&HashSet::new());
+        fs::remove_dir_all(&passing).unwrap();
+        assert_eq!(added.result.assets.len(), 3);
+        let id = BoxId::parse(&id).unwrap();
+        for asset in &added.result.assets {
+            let name = asset.path.rsplit('/').next().unwrap();
+            let day = asset.original_name[6..8].parse().unwrap();
+            let whole = library.original(id, name).unwrap();
+            assert_eq!(fs::read(whole).unwrap(), photo(day));
+            assert_eq!(originals.join(name).is_file(), day != 17);
+        }
+
+        // One of the box whose folder is gone is found again there, and is whole from then on.
+        let mut saved: serde_json::Value =
+            serde_json::from_str(include_str!("../../../../fixtures/boxes/0.0.1.json")).unwrap();
+        let assets = serde_json::to_value(&added.result.assets).unwrap();
+        saved["assets"]
+            .as_array_mut()
+            .unwrap()
+            .extend(assets.as_array().unwrap().iter().cloned());
+        library.save(id, &saved.to_string(), now()).unwrap();
+        fs::remove_dir_all(&pictures).unwrap();
+        put(&passing, 15);
+        put(&passing, 17);
+        let hashes = added.result.assets.iter().map(|a| a.content_hash.clone());
+        let added = drop(&hashes.collect());
+        fs::remove_dir_all(&passing).unwrap();
+        assert!(added.result.assets.is_empty());
+        let [again] = &added.again[..] else {
+            panic!("one was gone: {:?}", added.again)
+        };
+        let name = format!("{again}.bmp");
+        assert_eq!(fs::read(originals.join(name)).unwrap(), photo(17));
+    }
+
     /// The whole way of a folder that is dropped on a box with nothing in it, as the page asks for it.
     #[test]
     fn a_folder_stays_where_it_is_or_is_copied_in() {
@@ -713,26 +868,18 @@ mod tests {
 
         for copy_in in [false, true] {
             let home = temp.path().join(format!("copied {copy_in}"));
-            let place = Place {
-                boxes: home.join("boxes"),
-                cache: home.join("cache"),
-            };
-            let library = Library::new(place, Vec::new())
-                .finding(home.join("lying"), recherish_indexer::from_zip);
-            let text = include_str!("../../../../fixtures/boxes/0.0.1.json");
-            let id = library.create(text, now()).unwrap();
-            let in_box = || library.folders(id, false).unwrap().0;
+            let (library, id, originals) = a_box(&home);
             let hands = Hands::default();
             let drop = |known: &HashSet<String>, copy_in| {
                 let held = hands.hold(vec![pictures.clone()]);
-                let found = look(std::slice::from_ref(&pictures), &Pc, &Stop::default());
-                let places = places(&library, &id.to_string(), false).unwrap();
+                let nowhere = Clears(Vec::new());
+                let found = look(std::slice::from_ref(&pictures), &nowhere, &Stop::default());
+                let places = places(&library, &id, false).unwrap();
                 let looked = weigh(&found, &places);
                 assert_eq!((looked.files, looked.on_stick), (1, false));
                 assert!(looked.staying.bytes < looked.copied.bytes);
                 keep_found(&hands, held, found).unwrap();
                 let tell = Channel::new(|_| Ok(()));
-                let id = id.to_string();
                 add(held, &library, &id, known, copy_in, tell, &hands).unwrap()
             };
 
@@ -741,7 +888,8 @@ mod tests {
             let [asset] = &added.result.assets[..] else {
                 panic!("one photo")
             };
-            assert_eq!(in_box().exists(), copy_in);
+            assert_eq!(originals.exists(), copy_in);
+            let id = BoxId::parse(&id).unwrap();
             let name = asset.path.rsplit('/').next().unwrap();
             assert_eq!(
                 fs::read(library.original(id, name).unwrap()).unwrap(),
@@ -754,7 +902,7 @@ mod tests {
             assert!(added.result.assets.is_empty() && added.again.is_empty());
             let kept = library.keep_whole(id, name, &|| false).unwrap();
             assert_eq!(kept, if copy_in { Kept::There } else { Kept::Copied });
-            assert!(in_box().join(name).is_file());
+            assert!(originals.join(name).is_file());
         }
     }
 }

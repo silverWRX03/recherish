@@ -10,6 +10,7 @@ import {
   openSync,
   readFileSync,
   renameSync,
+  rmSync,
   statSync,
   writeFileSync,
 } from 'node:fs';
@@ -22,7 +23,7 @@ import { type Beside, layOut } from '@recherish/keepsake/folder';
 import { type Asset, parseProject } from '@recherish/schema';
 import { layoutKeepsake, themeFor } from '@recherish/themes';
 import { BANNED, gear, surfaceText } from '../e2e/helpers.ts';
-import { added, emptyBox, files, type HomePC, openBox, prints, test } from './app.ts';
+import { added, copiedIn, emptyBox, files, type HomePC, openBox, prints, test } from './app.ts';
 import { brokenOff, ffmpeg, film, tape } from './films.ts';
 import { madeUpPhotos, manyBigPhotos, onlyTheWindowOpens, phonePhoto, scan } from './photos.ts';
 
@@ -130,6 +131,7 @@ test('a keepsake folder holds each movie’s part, and plays it from the disk', 
   await expect(prints(app)).toHaveCount(11, { timeout: 90_000 });
   await added(app);
 
+  await copiedIn(pc, 11);
   const { project, originals, cache } = theBox(pc);
   const before = files(originals).map((f) => hash(join(originals, f)));
   // Watch's own copy of the tape's part. The phone's movie needs none: the window plays it.
@@ -243,6 +245,7 @@ test('messages and songs go along small, and a private message stays at home', a
   await pc.drops(app, pc.puts('Pictures', madeUpPhotos(3)));
   await expect(prints(app)).toHaveCount(3, { timeout: 90_000 });
   await added(app);
+  await copiedIn(pc, 3);
   await pc.close();
 
   // Two messages that are far too quiet, one of a single second and one only for the family, a voice over the
@@ -368,13 +371,16 @@ test('stopped or closed, it leaves no half a keepsake', async ({ pc }, info) => 
   expect(files(stick)).toEqual(whole);
 });
 
-test('a photo gone from the box goes along as the table still shows it', async ({ pc }) => {
+test('a photo that is nowhere any more goes along as the table still shows it', async ({ pc }) => {
   let app = await pc.open();
   await emptyBox(app, 'Emma');
-  await pc.drops(app, pc.puts('Pictures', manyBigPhotos(4)));
+  const pictures = pc.puts('Pictures', manyBigPhotos(4));
+  await pc.drops(app, pictures);
   await expect(prints(app)).toHaveCount(4, { timeout: 60_000 });
   await added(app);
+  await copiedIn(pc, 4);
   await pc.close();
+  rmSync(pictures, { recursive: true, maxRetries: 40, retryDelay: 250 });
   const stick = stickIn(pc);
   const { project, originals } = theBox(pc);
   const [lost, kept] = project.assets.map((a) => a.path.split('/').at(-1) ?? '');

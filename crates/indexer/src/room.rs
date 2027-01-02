@@ -10,13 +10,13 @@ use windows_sys::Win32::Storage::FileSystem::FILE_SHARE_READ;
 
 use crate::add::{Places, at_once};
 use crate::kinds::{Kind, is_movie};
-use crate::look::{Found, Incoming, Pc};
+use crate::look::{Found, Pc};
 use crate::windows::drive_room;
 
 const GB: u64 = 1024 * 1024 * 1024;
 /// More than this is said out loud first.
 const BIG: u64 = 5 * GB;
-/// The three small copies of one photo or movie, taken generously.
+/// All three small copies of a movie's still, taken generously.
 const SMALL_COPIES: u64 = 600 * 1024;
 /// The two that the table needs of every photo, and one of them once more in the box.
 const TABLE_COPIES: u64 = 150 * 1024;
@@ -89,8 +89,9 @@ pub enum Room {
 }
 
 /// Adds up what adding all this would take, on the box's drive and the cache's, and compares it with
-/// what is free. With `copy_in` everything is copied into the box too. It counts every file, even one that turns out to be in the box already: that is only
-/// known once it has been read. Fails only if a drive can't be asked.
+/// what is free. With `copy_in` everything is copied into the box too; otherwise only what would be gone before long is.
+/// It counts every file, even one that turns out to be in the box already: that is only known once it has been read.
+/// Fails only if a drive can't be asked.
 pub fn check_room(
     found: &Found,
     places: &Places,
@@ -107,12 +108,8 @@ pub fn check_room(
             has(&box_drive, need.originals) && has(&cache_drive, need.cache)
         }
     };
-    let need = match copy_in {
-        true => Need::copied_in,
-        false => Need::where_they_lie,
-    };
-    let all = need(found, &|_| true);
-    let photos = need(found, &|kind| kind == Kind::Photo);
+    let all = Need::of(found, copy_in, &|_| true);
+    let photos = Need::of(found, copy_in, &|kind| kind == Kind::Photo);
     let bytes = all.all();
     Ok(if bytes == 0 {
         Room::Fits { bytes }
@@ -149,31 +146,26 @@ struct Need {
 }
 
 impl Need {
-    /// Nothing goes into the box. A movie in a zip, or in pieces, is put together for as long as it is looked at.
-    fn where_they_lie(found: &Found, wanted: &dyn Fn(Kind) -> bool) -> Self {
-        let wanted = || found.files.iter().filter(|f| wanted(f.kind));
-        let copies = wanted().map(|f| match f.kind {
-            Kind::Photo => TABLE_COPIES,
-            Kind::Movie => SMALL_COPIES,
-        });
-        let apart = |f: &&Incoming| f.inside.is_some() || !f.more.is_empty();
-        let movies = wanted().filter(|f| f.kind == Kind::Movie).filter(apart);
-        let mut passing: Vec<u64> = movies.map(|f| f.bytes).collect();
-        passing.sort_unstable_by(|a, b| b.cmp(a));
-        let cache = copies.chain(passing.into_iter().take(at_once()));
-        Need {
-            originals: 0,
-            cache: cache.fold(0, u64::saturating_add),
-        }
-    }
-
-    fn copied_in(found: &Found, wanted: &dyn Fn(Kind) -> bool) -> Self {
+    /// Of what isn't copied in, a movie in a zip or in pieces is put together for as long as it is looked at.
+    fn of(found: &Found, copy_in: bool, wanted: &dyn Fn(Kind) -> bool) -> Self {
         let mut need = Need::default();
+        let mut together = Vec::new();
         for f in found.files.iter().filter(|f| wanted(f.kind)) {
-            need.originals = need.originals.saturating_add(f.bytes);
-            let copies = SMALL_COPIES.saturating_add(working_copy(f.ending, f.bytes));
+            let mut copies = match f.kind {
+                Kind::Photo => TABLE_COPIES,
+                Kind::Movie => SMALL_COPIES,
+            };
+            if copy_in || f.passing {
+                need.originals = need.originals.saturating_add(f.bytes);
+                copies = copies.saturating_add(working_copy(f.ending, f.bytes));
+            } else if f.kind == Kind::Movie && (f.inside.is_some() || !f.more.is_empty()) {
+                together.push(f.bytes);
+            }
             need.cache = need.cache.saturating_add(copies);
         }
+        together.sort_unstable_by(|a, b| b.cmp(a));
+        let together = together.into_iter().take(at_once());
+        need.cache = together.fold(need.cache, u64::saturating_add);
         need
     }
 

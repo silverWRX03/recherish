@@ -355,7 +355,8 @@ fn says_whether_it_fits_before_anything_is_copied() {
         cache: "D:\\cache".into(),
     };
     let ask = |found: &Found, drives| check_room(found, &places, true, &drives).unwrap();
-    let small = 3 * 600 * 1024;
+    // Two small copies of a photo for the table, and all three of a movie's still.
+    let small = (2 * 150 + 600) * 1024;
     let part = 25 * 1024 * 1024;
 
     // Little enough to say nothing about. Working copies are counted: a quarter of a scan, and the part
@@ -400,7 +401,7 @@ fn says_whether_it_fits_before_anything_is_copied() {
     let big = sized(GB, 0, 11 * GB);
     let bytes = 12 * GB + part + small;
     assert_eq!(ask(&big, Drives(100 * GB, None)), Room::Big { bytes });
-    let photos = GB + 2 * 600 * 1024;
+    let photos = GB + 2 * 150 * 1024;
     assert_eq!(
         ask(&big, Drives(10 * GB, None)),
         Room::OnlyPhotosFit { bytes, photos }

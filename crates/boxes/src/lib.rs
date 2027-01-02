@@ -17,6 +17,7 @@
 mod backups;
 mod check;
 mod disk;
+mod drives;
 mod error;
 mod library;
 mod lying;
@@ -34,10 +35,10 @@ mod whole;
 pub use disk::{
     A_MINUTE, A_WHILE, SPARE, is_held, open_source, patiently, patiently_for, safely_there,
 };
+pub use drives::{Loose, loose, on_one_drive};
 pub use error::{Error, Result};
 pub use library::{
     Arrived, Away, Backup, BoxSummary, Earlier, Library, Opened, Place, Saved, Shelf, Unreadable,
-    can_be_taken_out,
 };
 pub use lying::{Lies, Piece, Stamp};
 pub use messages::{Message, Note, Recording, SOUNDS, is_sound, recorded_here, seconds_of};

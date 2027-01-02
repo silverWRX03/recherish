@@ -3,12 +3,28 @@
  * everything a family's folder has in it, and nothing lost or half done however it ends.
  */
 import { execFileSync } from 'node:child_process';
-import { cpSync, readFileSync, rmSync, statSync, truncateSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { cpSync, readdirSync, readFileSync, rmSync, statSync, truncateSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, type Page } from '@playwright/test';
-import { BANNED, surfaceText } from '../e2e/helpers.ts';
+import { BANNED, openLid, surfaceText } from '../e2e/helpers.ts';
 import { draw } from '../src/dev/madeUp.ts';
-import { added, drawn, emptyBox, files, newBox, openBox, prints, read, test } from './app.ts';
+import {
+  added,
+  copiedIn,
+  copiesAll,
+  drawn,
+  emptyBox,
+  files,
+  type HomePC,
+  newBox,
+  openBox,
+  originals,
+  prints,
+  read,
+  test,
+  whole,
+} from './app.ts';
 import {
   googleNote,
   grayPhoto,
@@ -27,14 +43,23 @@ const text = (name: string, words: string): MadeUpFile => ({
   buffer: Buffer.from(words),
 });
 
-/** The box holds exactly the files it says it does, whole, and nothing half written. */
-function wholeBox(folder: string) {
-  const box = read(folder);
-  const originals = files(folder, 'media', 'originals');
-  expect(originals.sort()).toEqual(box.assets.map((a) => a.path.split('/').at(-1)).sort());
-  for (const name of originals) {
-    expect(statSync(join(folder, 'media', 'originals', name)).size).toBeGreaterThan(0);
-  }
+/**
+ * Every photo and movie of a box can be had whole: from the box, or from where the family has it, with those that lie
+ * in a zip there given by themselves. And the box holds no file that it doesn't know of, or half of one.
+ */
+function wholeBox(pc: HomePC, name = 'Emma', inZips: MadeUpFile[] = []) {
+  const box = read(join(pc.home, 'Recherish', name));
+  const idOf = (all: Buffer) => `a${createHash('sha256').update(all).digest('hex').slice(0, 20)}`;
+  const pictures = join(pc.home, '..', 'pictures');
+  const all = readdirSync(pictures, { recursive: true, withFileTypes: true });
+  const here = all.filter((d) => d.isFile()).map((d) => join(d.parentPath, d.name));
+  const lying = [...here.map((path) => readFileSync(path)), ...inZips.map((f) => f.buffer)];
+  const there = whole(pc, name);
+  expect(files(originals(pc, name)).sort()).toEqual(there);
+  const named = box.assets.map((a) => a.path.split('/').at(-1));
+  expect(there.filter((file) => !named.includes(file))).toEqual([]);
+  const known = new Set([...lying.map(idOf), ...there.map((file) => file.split('.')[0])]);
+  expect(box.assets.filter((a) => !known.has(a.id))).toEqual([]);
   return box;
 }
 
@@ -65,7 +90,7 @@ test('a folder full of everything is dropped, and what can be added is', async (
   await expect(words(page)).toBeHidden();
   await pc.close();
 
-  const box = wholeBox(join(pc.home, 'Recherish', 'Emma'));
+  const box = wholeBox(pc);
   expect(box.assets).toHaveLength(7);
   const video = box.assets.find((a) => a.durationSec);
   expect(video?.durationSec).toBeGreaterThan(3);
@@ -133,7 +158,7 @@ test('eighteen years of folders: the good ones come in, and one line says the re
   await added(page);
   await pc.close();
 
-  const { assets } = wholeBox(join(pc.home, 'Recherish', 'Emma'));
+  const { assets } = wholeBox(pc, 'Emma', [photos[7] as MadeUpFile]);
   const when = (a: (typeof assets)[number]) => [a.dateSource, a.capturedAt?.slice(0, 10)];
   // The movie was really made just now, and says so.
   const known = assets.filter((a) => a.dateSource !== 'file_date' && !a.durationSec);
@@ -154,7 +179,9 @@ test('a scan is shown whole, though the window can’t open one', async ({ pc })
   const folder = join(pc.home, 'Recherish', 'Emma');
   const { projectId, assets } = read(folder);
   const working = `${assets[0]?.id}-full.jpg`;
-  expect(files(pc.home, 'cache', projectId)).toContain(working);
+  // It is made as soon as the story shows it.
+  const cache = () => files(pc.home, 'cache', projectId);
+  await expect.poll(cache, { timeout: 40_000 }).toContain(working);
   await pc.close();
 
   // Its small copies are gone too: all of it is made again from the scan in the box.
@@ -162,8 +189,8 @@ test('a scan is shown whole, though the window can’t open one', async ({ pc })
   const again = await pc.open();
   await openBox(again, 'Emma');
   await expect.poll(() => drawn(again)).toBe(1);
-  await expect.poll(() => files(pc.home, 'cache', projectId).length).toBe(4);
-  expect(files(pc.home, 'cache', projectId)).toContain(working);
+  await expect.poll(() => cache().length, { timeout: 40_000 }).toBe(4);
+  expect(cache()).toContain(working);
 });
 
 /** The one thing the others pretend: Windows' own drag, from outside the window. */
@@ -204,8 +231,7 @@ test('photos dropped on a lid wait for it: the new box that gets its name, and t
   await expect(prints(page)).toHaveCount(1, { timeout: 40_000 });
   await added(page);
 
-  await page.locator('.box-name').click();
-  await expect(page.getByLabel('Who is it for?')).toBeVisible();
+  await openLid(page);
   await pc.drops(page, pc.puts('More', more));
   await expect(words(page)).toBeVisible();
   await expect(prints(page)).toHaveCount(1);
@@ -213,7 +239,7 @@ test('photos dropped on a lid wait for it: the new box that gets its name, and t
   await expect(prints(page)).toHaveCount(3, { timeout: 40_000 });
   await added(page);
   await pc.close();
-  expect(wholeBox(join(pc.home, 'Recherish', 'Emma')).assets).toHaveLength(3);
+  expect(wholeBox(pc).assets).toHaveLength(3);
 });
 
 test('photos already in the box are not added twice, and it says so', async ({ pc }) => {
@@ -234,6 +260,9 @@ test('photos already in the box are not added twice, and it says so', async ({ p
   expect(await surfaceText(page)).not.toMatch(BANNED);
 });
 
+/** Where songs go in. */
+const SONGS = /For songs, press .+\./;
+
 test('songs among the photos stay where they are, and it says where songs go in', async ({
   pc,
 }) => {
@@ -241,16 +270,17 @@ test('songs among the photos stay where they are, and it says where songs go in'
   await newBox(page, pc, 'Emma', 2);
   const song = text('Our song.mp3', 'only its name is looked at');
   await pc.drops(page, pc.puts('Summer', [...madeUpPhotos(3).slice(2), song]));
-  await expect(words(page)).toHaveText('Songs go in under Look & songs.');
+  await expect(words(page)).toHaveText(SONGS);
   await expect(prints(page)).toHaveCount(3);
   // A voice note from a chat is no song.
   await pc.drops(page, pc.puts('Chat', [text('PTT-20190612-WA0003.opus', 'Hello')]));
   await expect(words(page)).toHaveText('There are no photos in there.');
   await pc.drops(page, pc.puts('Music', [song, text('Another.wma', 'and this one')]));
   await expect(words(page)).toHaveText(
-    'There are no photos in there. Songs go in under Look & songs.',
+    new RegExp(`^There are no photos in there. ${SONGS.source}$`),
   );
-  expect(files(pc.home, 'Recherish', 'Emma', 'media', 'originals')).toHaveLength(3);
+  await pc.close();
+  expect(wholeBox(pc).assets).toHaveLength(3);
 });
 
 test('a download is dropped as it came, in two zips', async ({ pc }) => {
@@ -299,7 +329,7 @@ test('a download is dropped as it came, in two zips', async ({ pc }) => {
   await expect(prints(page)).toHaveCount(4);
   await pc.close();
 
-  const box = wholeBox(join(pc.home, 'Recherish', 'Emma'));
+  const box = wholeBox(pc, 'Emma', [camera, scanned, movie, again]);
   expect(box.assets).toHaveLength(4);
   const old = box.assets.find((a) => a.originalName === 'grandma.png');
   expect(old).toMatchObject({ dateSource: 'manual' });
@@ -332,7 +362,7 @@ test('each photo is looked at, and pictures of a screen start in "Left out"', as
   await pc.close();
 
   const home = join(pc.home, 'Recherish', 'Emma');
-  const box = wholeBox(home);
+  const box = wholeBox(pc);
   const of = (name: string) => box.assets.find((a) => a.originalName === name);
   known.forEach((p: { sharp: number; mark: string | null }, i: number) => {
     const { sharp, mark } = p;
@@ -431,9 +461,10 @@ test('a download still online is asked about before it is opened', async ({ pc }
   await expect(prints(page)).toHaveCount(2);
 });
 
-test('something very big is asked about first', async ({ pc }) => {
+test('something very big is asked about first when everything is copied in', async ({ pc }) => {
   const page = await pc.open();
   await emptyBox(page, 'Emma');
+  await copiesAll(page);
   const folder = pc.puts('Movies', [text('Wedding.mp4', 'x')]);
   const movie = join(folder, 'Wedding.mp4');
   // Six gigabytes of nothing, which take no room.
@@ -458,7 +489,7 @@ test('it can be stopped halfway, and what has landed stays', async ({ pc }) => {
   expect(there).toBeGreaterThan(0);
   expect(there).toBeLessThan(150);
   await pc.close();
-  expect(wholeBox(join(pc.home, 'Recherish', 'Emma')).assets).toHaveLength(there);
+  expect(wholeBox(pc).assets).toHaveLength(there);
 });
 
 test('leaving the box or closing the window stops it too, and nothing is lost', async ({ pc }) => {
@@ -479,7 +510,7 @@ test('leaving the box or closing the window stops it too, and nothing is lost', 
   await pc.close();
 
   for (const name of ['Emma', 'Sam']) {
-    const { assets } = wholeBox(join(pc.home, 'Recherish', name));
+    const { assets } = wholeBox(pc, name);
     expect(assets.length).toBeGreaterThan(0);
     expect(assets.length).toBeLessThan(150);
   }
@@ -491,6 +522,7 @@ test('leaving the box or closing the window stops it too, and nothing is lost', 
 test('a box dropped among the boxes is copied in and opened', async ({ pc }) => {
   let page = await pc.open();
   await newBox(page, pc, 'Emma', 2);
+  await copiedIn(pc, 2);
   await pc.close();
   const shelf = join(pc.home, 'Recherish');
   const stick = join(pc.home, 'USB stick', 'Emma');

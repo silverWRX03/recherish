@@ -548,7 +548,12 @@ fn cut(ffmpeg: &Ffmpeg, part: &Part, to: &Path, stopped: &dyn Fn() -> bool) -> R
     let seconds = |ms: u32| f64::from(part.reel.at(ms)) / 1000.0;
     let shown = seconds(from)..seconds(end.saturating_add(TAIL_MS));
     ffmpeg.copy(&movie, Some(&shown), part.sounding, to, stopped)?;
-    plays(ffmpeg, to, stopped)
+    plays(ffmpeg, to, stopped)?;
+    // FFmpeg takes a stick that is pulled out meanwhile for the movie's end.
+    match fs::metadata(&part.reel.file) {
+        Ok(_) => Ok(()),
+        Err(why) => Err(Failed::Refused(format!("it was taken away: {why}"))),
+    }
 }
 
 /// Whether what was made plays in the window.

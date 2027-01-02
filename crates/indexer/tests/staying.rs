@@ -6,6 +6,7 @@ mod common;
 use std::collections::HashSet;
 use std::fs::{self, File};
 use std::io::{Cursor, Write};
+use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
@@ -60,6 +61,19 @@ impl Family {
         snapshot(&self.temp.path().join("boxes"))
             .into_keys()
             .collect()
+    }
+}
+
+/// A PC that clears just this folder away by itself.
+struct Clears(PathBuf);
+
+impl Attributes for Clears {
+    fn of(&self, _: &Path, listed: u32) -> u32 {
+        listed
+    }
+
+    fn cleared(&self) -> Vec<PathBuf> {
+        vec![self.0.clone()]
     }
 }
 
@@ -296,4 +310,126 @@ fn a_box_from_another_pc_finds_its_photos_when_they_are_added_there() {
     let (again, whole) = there.add(&there.theirs(), &known(&result.assets));
     assert_eq!((again.duplicates, whole.len()), (1, 1));
     assert!(there.library.original(arrived.id, name).is_ok());
+}
+
+#[test]
+fn what_is_cleared_away_before_long_is_copied_in_and_nothing_else_is() {
+    let pc = Family::new();
+    let (theirs, passing) = (pc.theirs(), pc.temp.path().join("Temp"));
+    let photo = |seed| jpeg(&picture(seed, 400, 300), None);
+    put(&theirs, "here.jpg", &photo(1));
+    put(&theirs, "$Recycle.Bin.jpg", &photo(2));
+    // Out of an open zip, a mail with a zip and a disc's recording.
+    put(&passing, "Temp1_photos.zip/dragged.jpg", &photo(3));
+    put(
+        &passing,
+        "mailed.zip",
+        &zipped(&[("in a zip.jpg", &photo(4))]),
+    );
+    put(&passing, "party.mp4", &movie("avc1", 9, None, 5000));
+    // And one that was thrown away, which nobody has to say.
+    let thrown = pc.temp.path().join("$Recycle.Bin/S-1-5-21-7");
+    put(&thrown, "$RA1B2C3.jpg", &photo(5));
+
+    let clears = Clears(passing.clone());
+    let all = [theirs.clone(), passing.clone(), thrown.clone()];
+    let found = look(&all, &clears, &Stop::default());
+    let is_passing: Vec<_> = found.files.iter().map(|f| (&*f.name, f.passing)).collect();
+    assert_eq!(
+        is_passing,
+        [
+            ("$Recycle.Bin.jpg", false),
+            ("here.jpg", false),
+            ("dragged.jpg", true),
+            ("in a zip.jpg", true),
+            ("party.mp4", true),
+            ("$RA1B2C3.jpg", true),
+        ]
+    );
+    // All of these take the room of a whole photo or movie, and the others don't.
+    let places = pc.places();
+    let whole = found.files.iter().filter(|f| f.passing).map(|f| f.bytes);
+    let whole: u64 = whole.sum();
+    let Room::Fits { bytes } = check_room(&found, &places, false, &Pc).unwrap() else {
+        panic!("it fits")
+    };
+    let small = (5 * 150 + 600) * 1024;
+    let mut movies = found.files.iter().filter(|f| f.kind == Kind::Movie);
+    assert_eq!(bytes, whole + small + movies.next().unwrap().bytes);
+
+    let none = HashSet::new();
+    let mut result = adding(&places, &none).add(&found, &Stop::default(), &quiet);
+    assert_eq!((result.ended, result.assets.len()), (Ended::Finished, 6));
+    let lies = std::mem::take(&mut result.lies);
+    assert_eq!(lies.len(), 2, "no place is remembered that will be gone");
+    pc.library.remember(pc.id, lies).unwrap();
+    assert!(result.passing.is_empty());
+    assert_eq!(names_in(&places.originals).len(), 4);
+
+    fs::remove_dir_all(&passing).unwrap();
+    fs::remove_dir_all(&thrown).unwrap();
+    for asset in &result.assets {
+        let path = pc.library.original(pc.id, file(asset)).unwrap();
+        let bytes = fs::metadata(&path).unwrap().len();
+        let was = found.files.iter().find(|f| f.name == asset.original_name);
+        let was = was.unwrap();
+        assert_eq!(bytes, was.bytes, "{}", was.name);
+        assert_eq!(path.starts_with(&places.originals), was.passing);
+    }
+    assert!(
+        names_in(&places.originals)
+            .iter()
+            .all(|n| !n.starts_with('.'))
+    );
+
+    // Dropped out of there again, they are known, and nothing is written.
+    put(&passing, "again.jpg", &photo(3));
+    put(&passing, "also here.jpg", &photo(1));
+    let found = look(std::slice::from_ref(&passing), &clears, &Stop::default());
+    let known = known(&result.assets);
+    let result = adding(&places, &known).add(&found, &Stop::default(), &quiet);
+    assert_eq!((result.duplicates, result.assets.len()), (2, 0));
+    assert_eq!((result.lies.len(), result.passing.len()), (0, 2));
+    assert_eq!(names_in(&places.originals).len(), 4);
+}
+
+/// A folder has a short name too, and can be reached by another way. It is the same one.
+#[test]
+fn a_folder_that_is_cleared_away_is_known_by_another_way_there() {
+    let temp = temp();
+    let real = temp.path().join("A folder for a while");
+    put(&real, "deep in/a.jpg", b"x");
+    let link = temp.path().join("link");
+    // `mklink` takes a forward slash for a switch.
+    let said = |path: &Path| path.to_string_lossy().replace('/', "\\");
+    let made = std::process::Command::new("cmd")
+        .creation_flags(0x0800_0000) // No window.
+        .args(["/c", "mklink", "/J"])
+        .args([said(&link), said(&real)])
+        .output()
+        .unwrap();
+    assert!(made.status.success());
+    let mut ways = vec![
+        link.join("deep in"),
+        link.join("deep in").join("a.jpg"),
+        link,
+    ];
+    // Not every drive has short names.
+    ways.extend(short(&real));
+    for way in ways {
+        for clears in [Clears(real.clone()), Clears(temp.path().join("link"))] {
+            let found = look(std::slice::from_ref(&way), &clears, &Stop::default());
+            assert_eq!(found.files.len(), 1);
+            assert!(found.files[0].passing);
+        }
+        let clears = Clears(temp.path().join("another"));
+        let found = look(std::slice::from_ref(&way), &clears, &Stop::default());
+        assert!(!found.files[0].passing);
+    }
+}
+
+/// "A folder for a while" is "AFOLDE~1" as well, where the drive keeps such names.
+fn short(folder: &Path) -> Option<PathBuf> {
+    let short = folder.with_file_name("AFOLDE~1");
+    short.exists().then_some(short)
 }
