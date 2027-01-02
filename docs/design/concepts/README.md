@@ -19,6 +19,10 @@ a browser: it plays by itself, needs no internet, and makes no sound.
   [Trumpet](realistic-3d/trumpet-in-four.jpg) whole, beside the three styles there are, and close up
   [a ball](realistic-3d/ball.jpg), [a trumpet](realistic-3d/trumpet.jpg) and [a dancer](realistic-3d/dancer.jpg). And [a name](realistic-3d/name-two-ways.jpg) put together in half a second (below), beside the same with every ray of light followed (above). The plan: [`phase-real.md`](../../phases/phase-real.md).
 
+- [`reason-theme-activities.html`](reason-theme-activities.html): not a keepsake but a page of the app, to click through (2027-01-01). The plan it
+  belongs to: [`phase-reason-theme-activities.md`](../../phases/phase-reason-theme-activities.md). Made by
+  `node docs/design/concepts/reason-theme-activities/build.ts`.
+
 The photos are stand-ins drawn in code; nobody real. The names, and the words on the backs, are made up. The
 map in Postcards is made up too. The fonts inside the pages (Plus Jakarta Sans, Fraunces, Newsreader, Caveat)
 are under the SIL Open Font License.
