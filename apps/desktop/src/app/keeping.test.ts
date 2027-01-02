@@ -17,6 +17,14 @@ vi.mock('./storage.ts', () => ({
   },
 }));
 
+const stopAt = (nodeId: string): Project['camera']['stops'][number] => ({
+  id: `s-${nodeId}`,
+  target: { kind: 'node', nodeId },
+  holdSec: 4,
+  transitionSec: 2,
+  easing: 'gentle',
+});
+
 /** A box with so many photos and then a movie, all in one part, but for the last photo: that was left out. */
 function box(photos: number, movie: object = {}): Project {
   const p = createProject({
@@ -67,6 +75,8 @@ function box(photos: number, movie: object = {}): Project {
       (g) => g as Project['groups'][number],
     ),
     nodes: nodes as Node[],
+    // A moment for each movie, as every story has it that isn't a very full one.
+    camera: { ...p.camera, stops: [stopAt(`n${photos}`)] },
   };
 }
 const names = (files: ShownFile[]) => files.map((f) => f.name);
@@ -82,11 +92,22 @@ describe('what a story shows', () => {
   it('says what plays of a movie, for each of its scenes', () => {
     const p = box(2, { videoPart: { startSec: 600, endSec: 625 } });
     const second = { ...(p.nodes.at(-1) as Node), id: 'n-2', videoPart: undefined };
-    const shown = shownIn({ ...p, nodes: [...p.nodes, second] }).filter((f) => f.part);
+    const stops = [...p.camera.stops, stopAt(second.id)];
+    const both = { ...p, nodes: [...p.nodes, second], camera: { ...p.camera, stops } };
+    const shown = shownIn(both).filter((f) => f.part);
     expect(shown).toHaveLength(2);
     expect(shown[0]?.part).toEqual({ startSec: 600, endSec: 625 });
     const usual = shown[1]?.part;
     expect(usual && usual.endSec - usual.startSec).toBeGreaterThan(2);
+  });
+
+  it('names a movie that never plays only for its still, and one whose scene was chosen for that', () => {
+    const p = box(3);
+    const without = { ...p, camera: { ...p.camera, stops: [] } };
+    expect(shownIn(without).at(-1)).toEqual({ name: 'a3.mp4', still: true });
+    const chosen = box(3, { videoPart: { startSec: 9, endSec: 15 } });
+    const last = shownIn({ ...chosen, camera: { ...chosen.camera, stops: [] } }).at(-1);
+    expect(last).toEqual({ name: 'a3.mp4', part: { startSec: 9, endSec: 15 } });
   });
 
   it('has no more of a very full box than its keepsake', () => {

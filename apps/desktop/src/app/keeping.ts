@@ -4,7 +4,7 @@
  */
 import { moviePart, storyOnly } from '@recherish/engine';
 import type { Project } from '@recherish/schema';
-import { notShown, themeFor } from '@recherish/themes';
+import { notShown, themeFor, withAMoment } from '@recherish/themes';
 import type { CopiedIn, ShownFile } from './keeper.ts';
 import { keepShown, keptOnPC } from './storage.ts';
 
@@ -13,11 +13,13 @@ const QUIET_MS = 5000;
 
 /**
  * Everything in the keepsake, in its order: photos with a moment of their own, those that only lie beside the line, and
- * those inside its drawings. A movie that is there with two scenes is named for each.
+ * those inside its drawings. A movie that is there with two scenes is named for each. One that only lies beside the line
+ * never plays: a box with hundreds of movies would hold gigabytes that nobody sees.
  */
 export function shownIn(project: Project): ShownFile[] {
   const files = new Map(project.assets.map((a) => [a.id, a]));
   const left = notShown(project);
+  const plays = withAMoment(project);
   const { motion } = themeFor(project.theme.themeId);
   const shown: ShownFile[] = [];
   for (const node of storyOnly(project).nodes) {
@@ -26,7 +28,9 @@ export function shownIn(project: Project): ShownFile[] {
     const name = asset?.path.split('/').at(-1);
     if (!asset || !name) continue;
     if (node.kind === 'photo') shown.push({ name });
-    else shown.push({ name, part: moviePart(node, asset, motion.moviePart) });
+    else if (plays.has(node.id) || node.videoPart)
+      shown.push({ name, part: moviePart(node, asset, motion.moviePart) });
+    else shown.push({ name, still: true });
   }
   return shown;
 }

@@ -396,7 +396,18 @@ describe('a keepsake with a home movie', () => {
           }))
         : [n],
     );
-    return { ...keepsake, project: { ...keepsake.project, nodes } };
+    const film = keepsake.project.nodes.find((n) => n.kind === 'video')?.id;
+    const stops = keepsake.project.camera.stops.flatMap((s) =>
+      s.target.kind === 'node' && s.target.nodeId === film
+        ? parts.map((_, i) => ({
+            ...s,
+            id: `s-scene-${i}`,
+            target: { kind: 'node' as const, nodeId: `scene-${i}` },
+          }))
+        : [s],
+    );
+    const camera = { ...keepsake.project.camera, stops };
+    return { ...keepsake, project: { ...keepsake.project, nodes, camera } };
   };
   const shownOf = (k: Keepsake) =>
     k.project.nodes.flatMap((n) => (n.kind === 'video' ? [[n.id, n.assetId, n.videoPart]] : []));
@@ -431,6 +442,20 @@ describe('a keepsake with a home movie', () => {
       { kind: 'movie', name: 'v0.mp4', from: 20000, to: 26500, file: 'v0-2.mp4' },
       { kind: 'still', name: 'v0.mp4', to: 'v0-2-still.jpg', scene: 20000 },
     ]);
+  });
+
+  it('has only the still of a movie that lies beside the line and never plays', () => {
+    const { camera } = keepsake.project;
+    const film = keepsake.project.nodes.find((n) => n.kind === 'video')?.id;
+    const stops = camera.stops.filter((s) => s.target.kind !== 'node' || s.target.nodeId !== film);
+    const quiet = { ...keepsake.project, camera: { ...camera, stops } };
+    const { page, beside } = toFolder({ ...keepsake, project: quiet }, PLAYER, 'For Emma');
+    expect(beside.filter((b) => b.kind !== 'photo')).toEqual([
+      { kind: 'still', name: 'v0.mp4', to: 'v0-still.jpg' },
+    ]);
+    const { played, media } = openPage(page);
+    expect(played.timeline.movies).toEqual([]);
+    expect(media.picture('v0')).toBe('media/v0-still.jpg');
   });
 
   it('says what lies beside the page, and calls it what the page does', () => {

@@ -63,6 +63,13 @@ export function layOut(keepsake: Keepsake): {
     short.project.nodes.flatMap((n) => (n.kind === 'video' && !n.silent ? [n.assetId] : [])),
   );
   const assets = new Map(short.project.assets.map((a) => [a.id, a]));
+  // Any other movie is only seen as a still: nobody has to carry along what never plays.
+  const told = new Set(
+    short.project.camera.stops.flatMap((s) => (s.target.kind === 'node' ? [s.target.nodeId] : [])),
+  );
+  const plays = new Set(
+    short.project.nodes.flatMap((n) => (n.kind === 'video' && told.has(n.id) ? [n.assetId] : [])),
+  );
   const whole = new Map(keepsake.project.assets.map((a) => [a.path, a.durationSec]));
   let songs = 0;
   const file = toFile(
@@ -77,12 +84,13 @@ export function layOut(keepsake: Keepsake): {
       if (part) {
         const [from, end] = [Math.round(part.startSec * 1000), Math.round(part.endSec * 1000)];
         const sound = heard.has(a.id) ? louder(a) : { silent: true as const };
-        beside.push({ kind: 'movie', name, from, to: end, file: `${a.id}.mp4`, ...sound });
+        if (plays.has(a.id))
+          beside.push({ kind: 'movie', name, from, to: end, file: `${a.id}.mp4`, ...sound });
         const usual = defaultPart(whole.get(a.path), keepsake.theme.motion.moviePart).startSec;
         const chosen = from !== Math.floor(usual * 1000);
         const to = `${a.id}-still.jpg`;
         beside.push({ kind: 'still', name, to, ...(chosen ? { scene: from } : {}) });
-        return `media/${a.id}.mp4`;
+        return `media/${plays.has(a.id) ? `${a.id}.mp4` : to}`;
       }
       // Whatever kind of photo it was, it is pressed as a JPEG for the folder.
       beside.push({ kind: 'photo', name, to: `${a.id}.jpg` });

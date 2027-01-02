@@ -123,8 +123,8 @@ export const onPC: Keeper = {
     }
   },
   keepShown(id, files, all) {
-    const shown = files.map(({ name, part }) =>
-      part ? inThousandths({ name, ...part }) : { name },
+    const shown = files.map(({ name, part, still }) =>
+      part ? inThousandths({ name, ...part }) : { name, still },
     );
     return ask<CopiedIn>('keep_shown', { id, shown, all });
   },

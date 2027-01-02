@@ -5,6 +5,7 @@
 //! <boxes>/Emma/media/originals/<file>               whole, once it is in the keepsake
 //! <boxes>/Emma/media/parts/<id>-<from>-<to>.mp4     what plays of a long movie, and some before and after it
 //! <boxes>/Emma/media/small/<id>-480.jpg             of all the others, so that they can be seen on another PC
+//! <boxes>/Emma/media/small/<id>-1280.jpg            of a movie that is only seen as a still in the keepsake
 //! <cache>/<box id>/whole/<file>                     taken out of a zip, for what needs a file of its own
 //! ```
 //!

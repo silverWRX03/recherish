@@ -408,6 +408,14 @@ export function toLookThrough(project: Project): string[] {
   return (left.length ? left : own).map((n) => n.id);
 }
 
+/** What has a moment of its own in its look. Of the movies only these play: of any other just a still is seen. */
+export const withAMoment = (project: Project): ReadonlySet<string> =>
+  new Set(
+    inTime(storyOnly(project), themeFor(project.theme.themeId)).camera.stops.flatMap((s) =>
+      s.target.kind === 'node' ? [s.target.nodeId] : [],
+    ),
+  );
+
 /** About how many minutes its story takes. A guess, but soon there: nothing is laid out for it. */
 export const lasts = (project: Project): number =>
   minutesOf(storyOnly(project), themeFor(project.theme.themeId));

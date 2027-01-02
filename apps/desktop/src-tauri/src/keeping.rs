@@ -173,6 +173,9 @@ pub struct InStory {
     /// The part of a movie that plays, in thousandths of a second.
     from: Option<u32>,
     to: Option<u32>,
+    /// A movie that never plays: only its still is seen.
+    #[serde(default)]
+    still: bool,
 }
 
 /// What came of it.
@@ -286,6 +289,7 @@ impl Work<'_> {
         let mut photos = Vec::new();
         let mut movies: Vec<(&str, Vec<Span>)> = Vec::new();
         let mut placed = HashMap::new();
+        let (stills, shown): (Vec<_>, Vec<_>) = shown.iter().partition(|one| one.still);
         for one in shown {
             let scene = one.from.zip(one.to);
             // Of a movie that nothing is said of, its beginning.
@@ -326,9 +330,13 @@ impl Work<'_> {
             Ok(())
         };
         // A full drive may still have room for the small ones.
+        let small = || {
+            self.stills(stills.iter().map(|one| &*one.name))?;
+            self.small(assets.iter().map(|a| &*a.name))
+        };
         let (copied, small) = match copy() {
             Err(Ends::Stopped) => (Err(Ends::Stopped), Ok(())),
-            copied => (copied, self.small(assets.iter().map(|a| &*a.name))),
+            copied => (copied, small()),
         };
         let ended = match copied.and(small) {
             Ok(()) => Ended::Done,
@@ -476,6 +484,22 @@ impl Work<'_> {
                 Ok(true)
             }
         }
+    }
+
+    /// Of a movie that never plays, its still as large as Watch shows it. That is all the keepsake has of it.
+    fn stills<'n>(&self, names: impl Iterator<Item = &'n str>) -> Result<(), Ends> {
+        for name in names {
+            if self.library.is_in_box(self.id, name)? {
+                continue;
+            }
+            self.may_copy()?;
+            let _quietly = Quietly::now();
+            let copy = thumb_name(stem(name), 1280);
+            if !self.library.keep_small(self.id, &copy)? && (self.larger)(name).is_ok() {
+                self.library.keep_small(self.id, &copy)?;
+            }
+        }
+        Ok(())
     }
 
     /// Of everything that isn't whole in the box a small copy goes in.
@@ -708,7 +732,7 @@ pub mod tests {
     ) -> Answer<Copied> {
         let larger = |name: &str| {
             let copy = thumb_name(stem(name), 1280);
-            Ok(library.put_small_copy(id, &copy, b"large")?)
+            Ok(library.put_small_copy(id, &copy, b"\xff\xd8 large \xff\xd9")?)
         };
         let work = Work {
             keeping,
@@ -743,6 +767,7 @@ pub mod tests {
             name: name.to_owned(),
             from: None,
             to: None,
+            still: false,
         }
     }
 
@@ -751,6 +776,7 @@ pub mod tests {
             name: name.to_owned(),
             from: Some(from),
             to: Some(to),
+            still: false,
         }
     }
 
@@ -789,6 +815,40 @@ pub mod tests {
         assert_eq!(family.box_has("originals"), both);
         family.keep(&shown, true, &|| true);
         assert_eq!(family.box_has("originals"), sorted([beach, cake, dog]));
+    }
+
+    #[test]
+    fn of_a_movie_that_never_plays_only_its_still_goes_in() {
+        let family = Family::new(None);
+        let [beach, party, dog] = ["beach.jpg", "party.mp4", "dog.mp4"].map(|p| family.photo(p));
+        let still = |name: &str| InStory {
+            still: true,
+            ..photo(name)
+        };
+        let shown = [photo(&beach), still(&party), still(&dog), scene(&dog, 0, 4)];
+        let kept = family.keep(&shown, false, &|| true);
+        assert_eq!((kept.ended, kept.nowhere), (Ended::Done, Vec::new()));
+        // One that plays elsewhere in the story is there as well.
+        assert_eq!(family.box_has("originals"), sorted([beach, dog.clone()]));
+        let sizes = [480, 1280].map(|size| thumb_name(stem(&party), size));
+        assert_eq!(family.box_has("small"), sorted(sizes));
+
+        // For who wants everything in the box it is no different from the others.
+        family.keep(&shown, true, &|| true);
+        assert!(family.box_has("originals").contains(&party));
+    }
+
+    #[test]
+    fn nobody_is_told_of_a_movie_that_is_gone_and_never_played() {
+        let family = Family::new(None);
+        let party = family.photo("party.mp4");
+        let shown = [InStory {
+            still: true,
+            ..photo(&party)
+        }];
+        family.keep(&shown, false, &|| true);
+        fs::remove_file(family.at("party.mp4")).unwrap();
+        assert!(family.keep(&shown, false, &|| true).nowhere.is_empty());
     }
 
     #[test]
@@ -840,7 +900,11 @@ pub mod tests {
                 id: family.id,
                 larger: &|name| {
                     let copy = thumb_name(stem(name), 1280);
-                    Ok(family.library.put_small_copy(family.id, &copy, b"large")?)
+                    Ok(family.library.put_small_copy(
+                        family.id,
+                        &copy,
+                        b"\xff\xd8 large \xff\xd9",
+                    )?)
                 },
                 goes_on: &|| true,
                 unwatched,

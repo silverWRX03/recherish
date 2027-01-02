@@ -23,6 +23,8 @@ export interface SoundOf {
 export interface ShownFile {
   name: string;
   part?: MoviePart;
+  /** A movie that doesn't play: only its still is seen. */
+  still?: true;
 }
 
 /** What came of copying into the box what its story shows. */
