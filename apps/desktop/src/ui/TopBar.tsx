@@ -1,13 +1,10 @@
 import type { Plays } from '@recherish/keepsake';
 import { once } from '@recherish/table';
-import type { Favorite } from '@recherish/themes';
 import { useCallback, useState } from 'react';
 import type { SavedAs } from '../app/saving.ts';
 import { useApp } from '../app/store.ts';
 import { Gear, GearEnd, type ToRead } from './Gear.tsx';
 import { HowLong, type Length } from './HowLong.tsx';
-import { Sign } from './Loves.tsx';
-import { lookPicture } from './lookPicture.ts';
 import { Popover, twice } from './Popover.tsx';
 import { type InIt, ShareCards } from './ShareCards.tsx';
 
@@ -32,8 +29,6 @@ interface TopBarProps {
   onWords?: (() => void) | undefined;
   /** The way to what the keepsake opens with. Offered where a line draws it. */
   onOpening?: (() => void) | undefined;
-  /** The keepsake's look: what Watch shows. */
-  look?: Look | undefined;
   /** How long the story is to be. Offered once there are photos. */
   length?: Length | undefined;
   /** Through the photos with a moment of their own, one after another. */
@@ -42,25 +37,11 @@ interface TopBarProps {
   songs: boolean;
   /** The small sounds under the music. Offered where the story has something to hear. */
   small?: { on: boolean; toggle: () => void } | undefined;
-  /** What they love: the keepsake is drawn by it. Offered once there are photos. */
-  loves?: Loves | undefined;
-  /** Puts a sheet of paper on the table: to read, or to pick what they love or songs from. */
+  /** Puts a sheet of paper on the table: to read, or to pick songs from. */
   onRead: (sheet: SheetOnTable) => void;
 }
 
-export type SheetOnTable = ToRead | 'songs' | 'loves' | 'theirs';
-
-interface Loves {
-  chosen: Favorite | undefined;
-  /** It has a team, or someone drawn: they can be made to look like themselves. */
-  dressed: boolean;
-}
-
-interface Look {
-  current: string;
-  options: { id: string; name: string }[];
-  choose: (id: string) => void;
-}
+export type SheetOnTable = ToRead | 'songs' | 'levels';
 
 /**
  * The only bar: Boxes · Add Photos · Undo/Redo · Watch · Save & Share, plus one quiet gear. That is all
@@ -210,51 +191,38 @@ export function TopBar(props: TopBarProps) {
           </Popover>
         ) : null}
       </nav>
-      <LookAndSongs
+      <SongsAndMore
         spell={props.spell}
         onWords={props.onWords}
         onOpening={props.onOpening}
-        look={props.look}
         length={props.length}
         onLook={props.onLook}
         songs={props.songs}
         small={props.small}
-        loves={props.loves}
         onRead={props.onRead}
       />
     </header>
   );
 }
 
-/** What hangs from the gear at the table: how the keepsake looks and sounds, and then what hangs from any gear. */
-function LookAndSongs({
+/** What hangs from the gear at the table: how long the keepsake is and how it sounds, and then what hangs from any gear. */
+function SongsAndMore({
   spell,
   onWords,
   onOpening,
-  look,
   length,
   onLook,
   songs,
   small,
-  loves,
   onRead,
 }: Pick<
   TopBarProps,
-  | 'spell'
-  | 'onWords'
-  | 'onOpening'
-  | 'look'
-  | 'length'
-  | 'onLook'
-  | 'songs'
-  | 'small'
-  | 'loves'
-  | 'onRead'
+  'spell' | 'onWords' | 'onOpening' | 'length' | 'onLook' | 'songs' | 'small' | 'onRead'
 >) {
   const { light, setLight } = useApp();
   return (
     // It begins with the words on it, for whoever says them, and "settings" is what others look for.
-    <Gear words="Look & songs" name="Look & songs, settings">
+    <Gear words="Songs & more" name="Songs & more, settings">
       {(close) => (
         <>
           <button
@@ -308,39 +276,6 @@ function LookAndSongs({
               Words in the middle
             </button>
           ) : null}
-          {loves ? (
-            <LovesItems
-              loves={loves}
-              go={(sheet) => {
-                close();
-                onRead(sheet);
-              }}
-            />
-          ) : null}
-          {look ? (
-            <fieldset className="menu-group">
-              <legend className="menu-heading">Look</legend>
-              {look.options.map((o) => (
-                <button
-                  key={o.id}
-                  type="button"
-                  role="menuitemradio"
-                  aria-checked={o.id === look.current}
-                  className="menu-item menu-item--radio menu-item--look"
-                  data-look={o.id}
-                  onClick={() => {
-                    close();
-                    look.choose(o.id);
-                  }}
-                >
-                  {o.name}
-                  {lookPicture(o.id) ? (
-                    <img className="menu-look" src={lookPicture(o.id)} alt="" />
-                  ) : null}
-                </button>
-              ))}
-            </fieldset>
-          ) : null}
           {length ? <HowLong length={length} /> : null}
           {onLook ? (
             <fieldset className="menu-group">
@@ -389,37 +324,6 @@ function LookAndSongs({
         </>
       )}
     </Gear>
-  );
-}
-
-/** What the keepsake is built around: the way to the sheet everything is on. */
-function LovesItems({ loves, go }: { loves: Loves; go: (sheet: SheetOnTable) => void }) {
-  const { chosen, dressed } = loves;
-  return (
-    <fieldset className="menu-group">
-      <legend className="menu-heading">What they love</legend>
-      {chosen ? (
-        <button
-          type="button"
-          className="menu-item menu-item--loved"
-          aria-label={`Change what they love, now ${chosen.name}`}
-          onClick={() => go('loves')}
-        >
-          <Sign of={chosen} />
-          {chosen.name}
-          <span>Change</span>
-        </button>
-      ) : (
-        <button type="button" className="menu-item" onClick={() => go('loves')}>
-          Choose what they love
-        </button>
-      )}
-      {dressed ? (
-        <button type="button" className="menu-item" onClick={() => go('theirs')}>
-          Make it theirs
-        </button>
-      ) : null}
-    </fieldset>
   );
 }
 

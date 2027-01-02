@@ -1,6 +1,6 @@
 # Photos stay where they are: a box copies only what its keepsake shows
 
-**Status:** draft of 2027-01-01. The owner agreed to what is given up for it; the plan itself waits for their yes, and nothing of it is built.
+**Status:** approved on 2027-01-01 (Decided #62); being built, after the page of `phase-reason-theme-activities.md`.
 It changes Decided #10 (everything is copied into the box) and V6 (room on the disk).
 
 The owner's words: "Was it smart to copy all the photos over into the project? If somebody has 100 gigs of pictures, that's crazy to duplicate."

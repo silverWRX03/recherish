@@ -23,8 +23,8 @@ One file per phase, written and approved **before** coding that phase.
 | Little details | 37 details that show how each thing is made by hand: brush strokes, pressed clay, torn tape, footprints, strings that swing, a crowd that stands up | [`phase-little-details.md`](phase-little-details.md) | The owner asked for all 37 on 2026-12-30 (Decided #58), in nine stages; all of them are merged (PR #124 to #134) |
 | Look it over | Back, pause and next while watching; leave a photo or video out right there; a video down to its one moment | [`phase-look-over.md`](phase-look-over.md) | Approved 2026-12-31 (Decided #59); being built |
 | Like the real thing | Every instrument, ball, racket, tool, suit and place held against rulebooks and makers' measures, and mended | [`phase-authentic.md`](phase-authentic.md) | Approved 2026-12-31 (Decided #59); comes after "Look it over" |
-| Reason, theme, activities | One page with the three levels on it: an activity goes into a stage of their life and gets its colors there, and an empty stage keeps the theme | [`phase-reason-theme-activities.md`](phase-reason-theme-activities.md) | Draft of 2027-01-01, waits for the owner |
-| Photos stay | A box copies only what its keepsake shows; every other photo stays where it is, with a small copy for the table | [`phase-photos-stay.md`](phase-photos-stay.md) | Draft of 2027-01-01, waits for the owner |
+| Reason, theme, activities | One page with the three levels on it: an activity goes into a stage of their life and gets its colors there, and an empty stage keeps the theme | [`phase-reason-theme-activities.md`](phase-reason-theme-activities.md) | Approved 2027-01-01 (Decided #61); being built |
+| Photos stay | A box copies only what its keepsake shows; every other photo stays where it is, with a small copy for the table | [`phase-photos-stay.md`](phase-photos-stay.md) | Approved 2027-01-01 (Decided #62); comes after the page |
 | 5 | Optional AI helper (MCP) | — | — |
 
 Source of truth: `docs/recherish-antigravity-spec.json` → `phased_build_roadmap`, as changed by the

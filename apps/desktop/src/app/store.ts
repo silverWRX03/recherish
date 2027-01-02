@@ -534,3 +534,9 @@ if (keptOnPC) {
     await allSaved();
   };
 }
+
+/** One change to the box that is open, made in place: one step for Undo. */
+export const change = (label: string, how: (draft: Project) => void): void =>
+  useApp.getState().commit(label, (draft) => {
+    how(draft);
+  });

@@ -14,8 +14,10 @@ find inside the drawings. So is `docs/phases/phase-little-details.md` (approved 
 showing how it was made by hand. Both parts approved on 2026-12-31 (Decided #59) are built too: `docs/phases/phase-look-over.md`
 (back, pause and next while watching, leaving a photo out right there, a video down to its one moment) and
 `docs/phases/phase-authentic.md` (every instrument, ball, racket and tool looks like the real thing; the facts are in `docs/real-thing/`).
-Of the first only step 4, a frame that starts on a likely good moment, is open: it waits for home movies from the owner. What is left
-of the first release waits for the owner.
+Of the first only step 4, a frame that starts on a likely good moment, is open: it waits for home movies from the owner.
+Approved on 2027-01-01 and being built, in this order: `docs/phases/phase-reason-theme-activities.md` (one page with reason, theme and
+activities by stage of life, Decided #61) and `docs/phases/phase-photos-stay.md` (a box copies only what its keepsake shows, Decided #62).
+What is left of the first release waits for the owner.
 
 Phase 3, music and voices (`docs/phases/phase-3.md`, Decided #33, #35, #41, #42 and #49), is built: photos come on the
 beat of any song, which the app finds by itself. Nobody has listened to our 14 songs yet (`docs/music.md`). The three looks

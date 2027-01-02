@@ -1,22 +1,8 @@
 import type { Dress } from '@recherish/schema';
-import { FAVORITE_GROUPS, type Favorite, type FavoritePicture } from '@recherish/themes';
-import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
-
-type Hair = NonNullable<Dress['hair']>;
-
-/** How the one drawn looks. It is one child, whatever they play, so this is chosen once for all. */
-export type Looks = Pick<Dress, 'skin' | 'hair' | 'figure'>;
-
-/** What they love, made to look like them: the team's colors, and how they look. */
-export interface TheirsProps {
-  /** Each favorite in the box that has something to choose, already dressed as it is now. */
-  items: Favorite[];
-  looks: Looks;
-  onTeam: (id: string, colors: [string, string]) => void;
-  onSkin: (skin: string | undefined) => void;
-  onHair: (change: Hair) => void;
-  onFigure: (figure: 'female' | 'male') => void;
-}
+import { FAVORITE_GROUPS, type Favorite } from '@recherish/themes';
+import { type ReactNode, useEffect, useRef } from 'react';
+import { dressUp } from '../app/levels.ts';
+import { change } from '../app/store.ts';
 
 /** What is played for a team. A guitar has colors too, but no team. */
 const PLAYED: ReadonlySet<string> = new Set(
@@ -64,6 +50,9 @@ const HAIR: readonly (readonly [string, string])[] = [
   ['Gray', '#a5a8ad'],
 ];
 
+/** Hair as it is cut from paper, where nobody has chosen a color. */
+const PAPER_HAIR = '#19122a';
+
 const WORN = [
   ['short', 'Short'],
   ['medium', 'Medium'],
@@ -76,60 +65,90 @@ const FIGURES = [
   ['male', 'Male'],
 ] as const;
 
-export function Theirs(props: TheirsProps) {
-  const { items, looks, onTeam, onSkin, onHair, onFigure } = props;
-  if (!items.length) return null;
-  const { skin, hair } = looks;
-  // What it is now, chosen or not, is what the first of them shows.
-  const worn = items.find((f) => f.wears.hair)?.wears.hair?.worn;
-  const figure = items.find((f) => f.wears.figure)?.wears.figure;
+/** An activity's two colors: all there are to pick from, at once. */
+export function Colors({
+  of,
+  onPick,
+  children,
+}: {
+  /** As it is dressed now. */
+  of: Favorite;
+  onPick: (colors: [string, string]) => void;
+  children?: ReactNode;
+}) {
+  const { team } = of.wears;
+  if (!team) return null;
+  const now: [string, string] = [team[0][0] as string, team[1][0] as string];
   return (
-    <fieldset className="theirs-all" aria-label="Make it theirs">
-      {items.map((sheet) => {
-        const { team } = sheet.wears;
-        return (
-          <div key={sheet.id} className="theirs">
-            <Preview sheet={sheet} />
-            <div className="theirs-choices">
-              {/* Always named: these colors are this sport's, and no other's. */}
-              <p className="theirs-name">{sheet.name}</p>
-              {team ? (
-                <TeamColors
-                  label={PLAYED.has(sheet.id) ? 'Team colors' : 'Colors'}
-                  colors={[team[0][0] as string, team[1][0] as string]}
-                  onChange={(colors) => onTeam(sheet.id, colors)}
-                />
-              ) : null}
-            </div>
-          </div>
-        );
-      })}
-      <div className="theirs-looks">
-        {figure ? <Words label="Figure" options={FIGURES} now={figure} onPick={onFigure} /> : null}
-        {worn ? (
-          <>
-            <Words label="Hair" options={WORN} now={worn} onPick={(w) => onHair({ worn: w })} />
-            <Swatches
-              label="Hair color"
-              options={[['Paper', undefined], ...HAIR]}
-              paper="#19122a"
-              now={hair?.color}
-              onPick={(color) => onHair({ color })}
-            >
-              <OtherColor value={hair?.color ?? '#19122a'} onPick={(color) => onHair({ color })} />
-            </Swatches>
-          </>
-        ) : null}
-        {items.some((f) => f.wears.skin) ? (
-          <Swatches
-            label="Skin"
-            options={[['Paper', undefined], ...SKIN]}
-            paper="#33284d"
-            now={skin}
-            onPick={onSkin}
+    <fieldset className="card-row">
+      <legend>{PLAYED.has(of.id) ? 'Team colors' : 'Colors'}</legend>
+      {(['First', 'Second'] as const).map((label, i) => (
+        <Swatches
+          key={label}
+          label={label}
+          says={`${label} color`}
+          options={TEAM}
+          now={now[i]}
+          onPick={(hex) => hex && onPick(i === 0 ? [hex, now[1]] : [now[0], hex])}
+        >
+          <OtherColor
+            value={now[i] as string}
+            beside={TEAM}
+            onPick={(hex) => onPick(i === 0 ? [hex, now[1]] : [now[0], hex])}
           />
-        ) : null}
-      </div>
+        </Swatches>
+      ))}
+      {children}
+    </fieldset>
+  );
+}
+
+/** How the one drawn looks. It is one child, whatever they play, so this is chosen once for all of it. */
+export function Looks({ of, dress }: { of: Favorite; dress: Dress | undefined }) {
+  const { figure, hair, skin } = of.wears;
+  if (!figure && !hair && !skin) return null;
+  const dressed = (label: string, to: (dress: Dress) => Dress) =>
+    change(label, (draft) => dressUp(draft, to));
+  const onHair = (to: NonNullable<Dress['hair']>) =>
+    dressed('Choose hair', (d) => ({ ...d, hair: { ...d.hair, ...to } }));
+  return (
+    <fieldset className="card-row">
+      <legend>How they look</legend>
+      {figure ? (
+        <Words
+          label="Figure"
+          options={FIGURES}
+          now={figure}
+          onPick={(to) => dressed('Choose a figure', (d) => ({ ...d, figure: to }))}
+        />
+      ) : null}
+      {hair ? (
+        <>
+          <Words label="Hair" options={WORN} now={hair.worn} onPick={(worn) => onHair({ worn })} />
+          <Swatches
+            label="Hair color"
+            options={[['Paper', undefined], ...HAIR]}
+            paper={PAPER_HAIR}
+            now={dress?.hair?.color}
+            onPick={(color) => onHair({ color })}
+          >
+            <OtherColor
+              value={dress?.hair?.color ?? PAPER_HAIR}
+              beside={[['Paper', PAPER_HAIR], ...HAIR]}
+              onPick={(color) => onHair({ color })}
+            />
+          </Swatches>
+        </>
+      ) : null}
+      {skin ? (
+        <Swatches
+          label="Skin"
+          options={[['Paper', undefined], ...SKIN]}
+          paper="#33284d"
+          now={dress?.skin}
+          onPick={(hex) => dressed('Choose skin', (d) => ({ ...d, skin: hex }))}
+        />
+      ) : null}
     </fieldset>
   );
 }
@@ -147,20 +166,21 @@ function Words<T extends string>({
   onPick: (value: T) => void;
 }) {
   return (
-    <fieldset className="theirs-line" aria-label={label}>
-      <span className="theirs-label">{label}</span>
-      {options.map(([value, name]) => (
-        <button
-          key={value}
-          type="button"
-          role="menuitemradio"
-          aria-checked={value === now}
-          className="theirs-word"
-          onClick={() => onPick(value)}
-        >
-          {name}
-        </button>
-      ))}
+    <fieldset className="card-line" aria-label={label}>
+      <span className="card-label">{label}</span>
+      <span className="card-choices">
+        {options.map(([value, name]) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={value === now}
+            className={`chip ${value === now ? 'chip--on' : ''}`}
+            onClick={() => onPick(value)}
+          >
+            {name}
+          </button>
+        ))}
+      </span>
     </fieldset>
   );
 }
@@ -168,6 +188,7 @@ function Words<T extends string>({
 /** A line of colors, one of them chosen; the one without a color is as it was cut from paper. */
 function Swatches({
   label,
+  says = label,
   options,
   paper,
   now,
@@ -175,87 +196,50 @@ function Swatches({
   children,
 }: {
   label: string;
+  /** What the line is called to whoever can't see what is above it. */
+  says?: string;
   options: readonly (readonly [string, string | undefined])[];
-  paper: string;
+  paper?: string;
   now: string | undefined;
   onPick: (hex: string | undefined) => void;
   children?: ReactNode;
 }) {
   return (
-    <fieldset className="theirs-line" aria-label={label}>
-      <span className="theirs-label">{label}</span>
-      {options.map(([name, hex]) => (
-        <button
-          key={name}
-          type="button"
-          role="menuitemradio"
-          aria-checked={now === hex}
-          aria-label={name}
-          title={name}
-          className="swatch"
-          style={{ background: hex ?? paper }}
-          onClick={() => onPick(hex)}
-        />
-      ))}
-      {children}
+    <fieldset className="card-line" aria-label={says}>
+      <span className="card-label">{label}</span>
+      <span className="card-choices">
+        {options.map(([name, hex]) => (
+          <button
+            key={name}
+            type="button"
+            aria-pressed={now === hex}
+            aria-label={name}
+            title={name}
+            className="swatch"
+            style={{ background: hex ?? paper }}
+            onClick={() => onPick(hex)}
+          />
+        ))}
+        {children}
+      </span>
     </fieldset>
   );
 }
 
-/** Two colors to press; pressing one lays out the colors it could be. */
-function TeamColors({
-  label,
-  colors,
-  onChange,
+/**
+ * Any other color at all. It counts once, when it has been chosen, not at every step on the way. The one it has now is
+ * on it, when it is none of those beside it.
+ */
+function OtherColor({
+  value,
+  beside,
+  onPick,
 }: {
-  label: string;
-  colors: [string, string];
-  onChange: (colors: [string, string]) => void;
+  value: string;
+  beside: readonly (readonly [string, string | undefined])[];
+  onPick: (hex: string) => void;
 }) {
-  const [open, setOpen] = useState<0 | 1 | null>(null);
-  const pick = (hex: string) => {
-    if (open === null) return;
-    onChange(open === 0 ? [hex, colors[1]] : [colors[0], hex]);
-  };
-  return (
-    <>
-      <div className="theirs-line">
-        <span className="theirs-label">{label}</span>
-        {([0, 1] as const).map((i) => (
-          <button
-            key={i}
-            type="button"
-            className="swatch swatch--big"
-            aria-label={i === 0 ? 'First color' : 'Second color'}
-            aria-expanded={open === i}
-            style={{ background: colors[i] }}
-            onClick={() => setOpen(open === i ? null : i)}
-          />
-        ))}
-      </div>
-      {open !== null ? (
-        <div className="theirs-palette">
-          {TEAM.map(([name, hex]) => (
-            <button
-              key={hex}
-              type="button"
-              className="swatch"
-              aria-label={name}
-              aria-pressed={colors[open] === hex}
-              title={name}
-              style={{ background: hex }}
-              onClick={() => pick(hex)}
-            />
-          ))}
-          <OtherColor value={colors[open]} onPick={pick} />
-        </div>
-      ) : null}
-    </>
-  );
-}
-
-/** Any other color at all. It counts once, when it has been chosen, not at every step on the way. */
-function OtherColor({ value, onPick }: { value: string; onPick: (hex: string) => void }) {
+  const own = !beside.some(([, hex]) => hex === value);
   const input = useRef<HTMLInputElement>(null);
   const latest = useRef(onPick);
   latest.current = onPick;
@@ -267,87 +251,10 @@ function OtherColor({ value, onPick }: { value: string; onPick: (hex: string) =>
     return () => e.removeEventListener('change', done);
   }, []);
   return (
-    <label className="theirs-other">
+    <label className="other-color">
+      {own ? <span className="swatch swatch--own" style={{ background: value }} /> : null}
       Other
       <input ref={input} key={value} type="color" defaultValue={value} />
     </label>
-  );
-}
-
-/** Them, on their own ground, as the keepsake will draw them; a jersey, or what they
- * play for, when nobody is drawn. */
-function Preview({ sheet }: { sheet: Favorite }) {
-  const id = useId().replace(/[^a-zA-Z0-9]/g, '');
-  const { shape } = sheet.runner;
-  const name =
-    shape.kind === 'thing' ? (shape.turns === 'swings' && shape.ends) || shape.picture : '';
-  const jersey = sheet.drawings.set.jersey;
-  const picture = sheet.wears.skin
-    ? sheet.pictures[name]
-    : jersey
-      ? undefined
-      : sheet.pictures[sheet.finish.picture ?? ''];
-  const [first, second] = sheet.wears.team ?? [];
-  return (
-    <div className="theirs-preview" style={{ background: sheet.ground.colors[0] }}>
-      {picture ? (
-        <SheetPicture picture={picture} id={id} />
-      ) : jersey ? (
-        <svg viewBox="0 0 400 400" aria-hidden="true">
-          {jersey.strokes.map((d, i) => (
-            <path
-              key={d}
-              d={d}
-              fill={i === 0 ? first?.[0] : 'none'}
-              stroke={second?.[0]}
-              strokeWidth={22}
-            />
-          ))}
-        </svg>
-      ) : null}
-    </div>
-  );
-}
-
-function SheetPicture({ picture, id }: { picture: FavoritePicture; id: string }) {
-  const paint = (p: string | undefined) =>
-    p === undefined ? 'none' : p.startsWith('#') ? p : `url(#${id}-${p})`;
-  const [x, y, w, h] = picture.box;
-  return (
-    <svg viewBox={`${x - 14} ${y - 14} ${w + 28} ${h + 28}`} aria-hidden="true">
-      <defs>
-        {Object.entries(picture.blends).map(([name, b]) => {
-          const stops = b.stops.map(([at, color]) => (
-            <stop key={at} offset={at} stopColor={color} />
-          ));
-          return b.kind === 'round' ? (
-            <radialGradient key={name} id={`${id}-${name}`} r="62%">
-              {stops}
-            </radialGradient>
-          ) : (
-            <linearGradient
-              key={name}
-              id={`${id}-${name}`}
-              x2={b.kind === 'across' ? 1 : 0}
-              y2={b.kind === 'across' ? 0 : 1}
-            >
-              {stops}
-            </linearGradient>
-          );
-        })}
-      </defs>
-      {picture.shapes.map((s, i) => (
-        <path
-          // biome-ignore lint/suspicious/noArrayIndexKey: a drawing's shapes never change places
-          key={i}
-          d={s.d}
-          fill={paint(s.fill)}
-          stroke={paint(s.stroke)}
-          strokeWidth={s.width}
-          strokeDasharray={s.dash?.join(' ')}
-          opacity={s.opacity}
-        />
-      ))}
-    </svg>
   );
 }

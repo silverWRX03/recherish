@@ -7,7 +7,7 @@ themes get no special treatment, so themes people add are first-class.
 themes/<theme-id>/
   theme.json     the look: world, layout, prints, titles, opening, motion, license
   line.json      optional: the line it draws the keepsake with when no favorite is chosen
-  look.webp      the tiny picture beside its name in the app, 168 x 102 dots. It is a moment of a real story in this look:
+  look.webp      its picture on the page it is picked from, 480 x 291 dots. It is a moment of a real story in this look:
                  `scripts/look-pictures.ts` takes them all again; run it when a look has changed
 ```
 

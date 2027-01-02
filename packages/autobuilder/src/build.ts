@@ -179,7 +179,7 @@ export function buildStory(project: Project, options: BuildOptions = {}): Projec
     const named = old ? (old.named ? old.title : undefined) : from?.title;
     const written = [old?.subtitle, from?.subtitle].find((words) => words && !isOurs(words));
     const subtitle = written ?? b.subtitle;
-    const favoriteId = old ? old.favoriteId : from?.favoriteId;
+    const { favoriteId, colors } = old ?? from ?? {};
     chapters.push({
       id: chapterId,
       groupId,
@@ -191,6 +191,7 @@ export function buildStory(project: Project, options: BuildOptions = {}): Projec
       ...(b.endDate ? { endDate: b.endDate } : {}),
       mood: 'building',
       ...(favoriteId ? { favoriteId } : {}),
+      ...(favoriteId && colors ? { colors } : {}),
     });
 
     const cardId = `card-${b.key}`;

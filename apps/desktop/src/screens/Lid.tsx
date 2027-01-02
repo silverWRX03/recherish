@@ -9,21 +9,12 @@ import { type Opening, onTheLine } from '@recherish/themes';
 import { useEffect, useMemo, useState } from 'react';
 import { wholeYear } from '../app/dates.ts';
 import { fault } from '../app/faults.ts';
+import { REASONS } from '../app/levels.ts';
 import { joinNames, splitNames } from '../app/names.ts';
 import { keptOnPC } from '../app/storage.ts';
 import { useOnlyHere } from '../ui/useOnlyHere.ts';
 import { cardboardTexture, tapeTexture, tornEdge } from './cardboard.ts';
 import '../styles/boxes.css';
-
-const OCCASIONS: { id: Occasion; label: string }[] = [
-  { id: 'graduation', label: 'Graduation' },
-  { id: 'birthday', label: 'Birthday' },
-  { id: 'anniversary', label: 'Anniversary' },
-  { id: 'retirement', label: 'Retirement' },
-  { id: 'memorial', label: 'Memorial' },
-  { id: 'family_trip', label: 'Family trip' },
-  { id: 'custom', label: 'Something else' },
-];
 
 /**
  * The day the lid asks for. For a trip it asks for none: the photos know which days it was.
@@ -319,7 +310,7 @@ export function Lid({
         <div className="lid-row">
           <span className="lid-label">For their</span>
           <fieldset className="lid-occasions" aria-label="Occasion">
-            {OCCASIONS.map((o) => (
+            {REASONS.map((o) => (
               <button
                 key={o.id}
                 type="button"

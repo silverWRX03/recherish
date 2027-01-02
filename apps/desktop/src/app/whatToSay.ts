@@ -7,7 +7,7 @@ export function whatToSay(r: ImportResult): string | null {
   const said = [whatWentWrong(r)];
   if (r.came.some((c) => c.asset.look?.screenshot)) said.push('Screenshots are in Left out.');
   // Until this was said, whoever had songs among their photos could only wonder where they went.
-  if (r.songs && r.ended === 'finished') said.push('Songs go in under Look & songs.');
+  if (r.songs && r.ended === 'finished') said.push('For songs, press Songs & more.');
   return said.filter(Boolean).slice(0, 2).join(' ') || null;
 }
 

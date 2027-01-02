@@ -1,6 +1,6 @@
 # Reason, theme, activities: one page instead of a hunt
 
-**Status:** draft of 2027-01-01. Waits for the owner's yes; nothing of it is built.
+**Status:** approved on 2027-01-01 (Decided #61); being built.
 **Try it:** [`reason-theme-activities.html`](../design/concepts/reason-theme-activities.html), a sample to click through. Open it in a browser.
 
 The owner's words: "I am not really sure what the looks are. It is not clear as a user, and adding activities for your kid's graduation is a

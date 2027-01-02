@@ -23,6 +23,7 @@ export interface Came {
   title?: string;
   subtitle?: string;
   favoriteId?: string;
+  colors?: Chapter['colors'];
 }
 
 export function follow(
@@ -74,7 +75,7 @@ export function follow(
     came.set(key, {
       ...(named?.named ? { title: named.title } : {}),
       ...(named?.subtitle && !isOurs(named.subtitle) ? { subtitle: named.subtitle } : {}),
-      ...(loved?.favoriteId ? { favoriteId: loved.favoriteId } : {}),
+      ...(loved?.favoriteId ? { favoriteId: loved.favoriteId, colors: loved.colors } : {}),
     });
   }
   return { homes, came };

@@ -44,8 +44,8 @@ describe('what is said once photos have been added', () => {
   });
 
   it('says where songs go in, when some lay among the photos', () => {
-    const songs = 'Songs go in under Look & songs.';
-    expect(said({ songs: 2 })).toBe(songs);
+    const songs = said({ songs: 2 });
+    expect(songs).toMatch(/song/i);
     expect(said({ came: [], songs: 12 })).toBe(`There are no photos in there. ${songs}`);
     expect(said({ came: [print(true)], songs: 1 })).toBe(`Screenshots are in Left out. ${songs}`);
     // Two things are enough to read, and what went wrong comes first.

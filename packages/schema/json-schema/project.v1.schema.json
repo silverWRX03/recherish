@@ -561,6 +561,22 @@
           "favoriteId": {
             "type": "string",
             "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          },
+          "colors": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "string",
+                "pattern": "^#[0-9a-f]{6}$"
+              },
+              {
+                "type": "string",
+                "pattern": "^#[0-9a-f]{6}$"
+              }
+            ],
+            "items": false,
+            "minItems": 2,
+            "maxItems": 2
           }
         },
         "required": [

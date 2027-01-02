@@ -1,4 +1,5 @@
-import { type ReactNode, useEffect, useId, useRef } from 'react';
+import { once } from '@recherish/table';
+import { type ReactNode, type RefObject, useEffect, useId, useRef } from 'react';
 import { useOnlyHere } from './useOnlyHere.ts';
 import '../styles/sheet.css';
 
@@ -10,6 +11,8 @@ export function Sheet({
   title,
   done = 'Done',
   wide = false,
+  about = title,
+  first,
   beside,
   foot,
   onClose,
@@ -18,8 +21,12 @@ export function Sheet({
   title: string;
   /** The word on the button that puts it down. */
   done?: string;
-  /** Room for more than words to read. */
-  wide?: boolean;
+  /** Room for more than words to read, or for as much as the window has. */
+  wide?: boolean | 'all';
+  /** What lies on it: with something else on it, it begins at its beginning again. */
+  about?: string;
+  /** Where the cursor is then, when not on the button that puts it down. */
+  first?: RefObject<HTMLElement | null>;
   /** Beside the title. */
   beside?: ReactNode;
   /** Beside that button. */
@@ -32,11 +39,11 @@ export function Sheet({
   const words = useRef<HTMLDivElement>(null);
   const down = useRef<HTMLButtonElement>(null);
   // What there is to read has just come, or is another text now: it begins at its beginning.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: another title is another text.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: when it is about something else, and only then.
   useEffect(() => {
     if (words.current) words.current.scrollTop = 0;
-    down.current?.focus();
-  }, [title]);
+    (first?.current ?? down.current)?.focus({ preventScroll: true });
+  }, [about]);
   useEffect(() => {
     // Before the table hears of the key: a photo in the hand stays there, and only the sheet goes.
     const onKey = (e: KeyboardEvent) => {
@@ -60,7 +67,7 @@ export function Sheet({
       onKeyDown={(e) => e.stopPropagation()}
     >
       <section
-        className={`sheet ${wide ? 'sheet--wide' : ''}`}
+        className={`sheet ${wide === 'all' ? 'sheet--all' : wide ? 'sheet--wide' : ''}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby={heading}
@@ -76,7 +83,7 @@ export function Sheet({
         </div>
         <div className="sheet-foot">
           {foot}
-          <button type="button" className="button button--warm" ref={down} onClick={onClose}>
+          <button type="button" className="button button--warm" ref={down} onClick={once(onClose)}>
             {done}
           </button>
         </div>

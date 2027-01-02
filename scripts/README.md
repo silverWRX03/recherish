@@ -13,6 +13,6 @@ Planned:
 - `real/` — makes the finished pictures for keepsakes in "Real" (`docs/phases/phase-real.md`): shapes built in code, and a
   program that follows every ray of light, in Edge on a graphics card. `node scripts/real/make.ts trumpet/` makes all of a
   favorite's, `--look=<folder>` gives a quick look first. It runs only when a picture is made anew, never in a build
-- `look-pictures.ts` — takes the tiny picture beside each look in "Look & songs" (`themes/*/look.webp`) from the real show.
+- `look-pictures.ts` — takes the picture of each theme on the page it is picked from (`themes/*/look.webp`) from the real show.
   Run it when a look has changed, with the browser version running: `RECHERISH_PORT=5173 node scripts/look-pictures.ts`
 - `gen-schema` — regenerate the JSON Schema from `packages/schema`
