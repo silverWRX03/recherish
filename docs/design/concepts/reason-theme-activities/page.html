@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reason, theme, activities: a sample to click through</title>
+<style>
+/*FONTS*/
+:root{--paper:#f4efe6;--deep:#ebe3d5;--ink:#231f1b;--soft:#5c5249;--terra:#b85d3b;--terra2:#9e4c2e;--sage:#3f7a5a;--serif:"Fraunces",Georgia,serif}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden}
+body{font-family:"Jakarta","Segoe UI",sans-serif;color:var(--ink);background:#5b3f29 center/cover no-repeat}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible,input:focus-visible{outline:2px solid var(--terra);outline-offset:2px}
+/* On the table: the three levels, always in sight. */
+#songs{position:fixed;top:14px;right:14px;height:48px;display:flex;align-items:center;padding:0 18px;border-radius:999px;background:var(--paper);box-shadow:0 6px 18px #23140855;font-size:16px}
+#trail{position:fixed;top:14px;right:160px;display:flex;align-items:center;gap:10px;padding:9px 10px 9px 20px;border-radius:999px;background:var(--paper);box-shadow:0 6px 18px #23140855;font-size:16px}
+#trail b{font-family:var(--serif);font-size:19px;font-weight:600}
+#trail i{font-style:normal;color:#a4978a}
+#trail em{font-style:normal;padding:6px 14px;border-radius:999px;background:var(--terra);color:#fffaf3;font-weight:600}
+.over{position:fixed;inset:0;display:none;place-items:center;background:#1e120899}
+.over.on{display:grid}
+.sheet{width:min(1180px,calc(100vw - 32px));max-height:calc(100vh - 28px);display:flex;flex-direction:column;border-radius:16px;background:var(--paper);box-shadow:0 24px 70px #0008}
+.head{display:flex;align-items:center;gap:14px;padding:20px 32px 4px}
+h1{margin:0;font:600 27px/1.2 var(--serif)}
+.body{overflow:auto;padding:4px 32px 10px}
+.foot{display:flex;align-items:center;gap:12px;padding:12px 32px 18px}
+.foot .go{margin-left:auto}
+.go{padding:12px 26px;border-radius:999px;background:var(--terra);color:#fffaf3;font-weight:600}
+.go:hover{background:var(--terra2)}
+.plain{padding:10px 18px;border:1.5px solid #231f1b33;border-radius:999px;font-weight:600}
+.plain:hover{border-color:#231f1b77}
+.level{position:relative;margin-top:12px;padding-left:44px}
+.level>.no{position:absolute;left:0;top:-1px;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--ink);color:var(--paper);font-size:15px;font-weight:700}
+.level:not(:last-child)::before{content:"";position:absolute;left:13px;top:32px;bottom:-10px;width:2px;background:#231f1b26}
+h2{display:inline;margin:0;font:600 19px/1.3 var(--serif)}
+.hint{margin-left:10px;color:var(--soft);font-size:14.5px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.chip{padding:8px 15px;border:1px solid #231f1b2e;border-radius:999px;font-size:15px}
+.chip:hover{background:#231f1b0d}
+.chip[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+#themes{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-top:8px;align-items:start}
+.theme{position:relative;padding:0;text-align:left}
+.theme span.pic{display:block;aspect-ratio:16/9.4;border-radius:10px;background:center/cover;box-shadow:0 2px 7px #2314084d}
+.theme[aria-pressed=true] .pic{outline:3.5px solid var(--sage);outline-offset:2px}
+.theme b{display:block;margin-top:8px;font-size:15px}
+.theme small{display:block;color:var(--soft);font-size:12.5px;line-height:1.25}
+.theme u{position:absolute;left:7px;top:7px;padding:3px 9px;border-radius:99px;background:var(--sage);color:#fff;font-size:11.5px;font-weight:600;text-decoration:none}
+/* Their life, from left to right: a stage shows what it will look like. */
+#stages{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-top:8px}
+.stage{min-width:0}
+.stage>b{display:block;font-size:15px}
+.stage>small{color:var(--soft);font-size:12.5px}
+.lane{display:flex;flex-direction:column;gap:6px;height:176px;margin-top:5px}
+.place{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;gap:10px;overflow:hidden;border-radius:10px;box-shadow:0 2px 7px #23140840;background:center/cover;color:#fff;font-weight:600;font-size:14.5px}
+.place svg{width:58px;height:58px;filter:drop-shadow(0 2px 2px #0005)}
+.lane:has(.act~.act) svg{width:36px;height:36px}
+.act{text-shadow:0 1px 3px #0009}
+.act:hover::after{content:"Change";position:absolute;right:7px;top:6px;padding:2px 9px;border-radius:99px;background:#fffaf3;color:var(--ink);font-size:12px;text-shadow:none}
+.empty::before{content:"";position:absolute;inset:0;background:#1e120859}
+.empty span{position:relative;padding:5px 12px;border-radius:99px;background:#fffaf3ee;color:var(--ink);font-size:13px}
+.add{flex:none;height:38px;border:1.5px dashed #231f1b66;border-radius:10px;font-weight:600;font-size:14.5px}
+.add:hover{border-style:solid;background:#231f1b0a}
+/* Picking one */
+#find{flex:1;max-width:280px;margin-left:auto;padding:10px 16px;border:1.5px solid #231f1b33;border-radius:999px;background:#fffdf8;font:inherit}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:4px;margin:2px -10px 6px}
+.tile{display:flex;flex-direction:column;align-items:center;gap:6px;height:92px;padding:10px 4px 6px;border-radius:10px;font-size:13.5px;line-height:1.1}
+.tile:hover{background:#231f1b10}
+.tile svg{width:42px;height:42px}
+h3{margin:12px 0 2px;font:600 18px var(--serif)}
+/* The one picked */
+.card{display:grid;grid-template-columns:330px 1fr;gap:32px;padding-top:8px}
+.big{display:grid;place-items:center;min-height:330px;border-radius:14px;box-shadow:0 3px 12px #23140855;color:#fff}
+.big svg{width:190px;height:190px;filter:drop-shadow(0 5px 6px #0006)}
+.row{margin-bottom:20px}
+.row>p{margin:0 0 8px;font-weight:600}
+.dots{display:grid;grid-template-columns:62px repeat(8,34px);gap:9px;align-items:center}
+.dot{width:34px;height:34px;border-radius:50%;box-shadow:inset 0 0 0 1.5px #231f1b40}
+.dot[aria-pressed=true]{outline:3px solid var(--sage);outline-offset:3px}
+.dots span{grid-row:1/3;color:var(--soft);font-size:14.5px}
+.sample{position:fixed;left:14px;bottom:60px;padding:6px 14px;border-radius:99px;background:#1e1208b3;color:#fbf2e4;font-size:13px}
+</style>
+<body>
+<button id="trail" type="button" aria-label="Change reason, theme and activities"></button>
+<div id="songs">Songs &amp; more</div>
+<div class="sample">A sample. The photos are drawn, and nothing is saved.</div>
+
+<div class="over" id="main"><section class="sheet" role="dialog" aria-label="For Emma">
+  <div class="head"><h1>For Emma</h1></div>
+  <div class="body">
+    <div class="level"><span class="no">1</span><h2>Reason</h2><div class="chips" id="reasons"></div></div>
+    <div class="level"><span class="no">2</span><h2>Theme</h2><span class="hint">How all of it looks</span><div id="themes"></div></div>
+    <div class="level"><span class="no">3</span><h2>Activities</h2><span class="hint">Leave a stage empty to keep the theme</span><div id="stages"></div></div>
+  </div>
+  <div class="foot"><button class="go" type="button" id="done">Done</button></div>
+</section></div>
+
+<div class="over" id="pick"><section class="sheet" role="dialog" aria-label="Pick an activity" style="height:calc(100vh - 28px)">
+  <div class="head"><h1 id="pick-title"></h1><input id="find" placeholder="Type to find" aria-label="Type to find"></div>
+  <div class="body" id="list" style="flex:1"></div>
+  <div class="foot"><button class="plain" type="button" id="pick-back">Back</button></div>
+</section></div>
+
+<div class="over" id="one"><section class="sheet" role="dialog" aria-label="The activity" style="width:min(960px,calc(100vw - 32px))">
+  <div class="head"><h1 id="one-title"></h1></div>
+  <div class="body"><div class="card"><div class="big" id="big"></div><div id="choices"></div></div></div>
+  <div class="foot"><button class="plain" type="button" id="remove">Remove</button><button class="go" type="button" id="one-done">Done</button></div>
+</section></div>
+
+<script>
+/*DATA*/
+const $=(s)=>document.getElementById(s), make=(tag,o={},...kids)=>{const e=Object.assign(document.createElement(tag),o);if(tag==='button')e.type='button';e.append(...kids);return e};
+const REASONS=[['Graduation','celebration'],['Birthday','party'],['Anniversary','golden-hour'],['Retirement','family-table'],['Memorial','remembrance'],['Family trip','postcards'],['Something else','family-table']];
+const THEMES={'celebration':['Celebration','Cream paper and confetti'],'party':['Party','Bright colors, foil balloons'],'golden-hour':['Golden Hour','Evening sun, slow and warm'],'postcards':['Postcards','A road map and stamps'],'remembrance':['Remembrance','Soft light, very quiet'],'family-table':['Family Table','Warm wood, like this table']};
+const STAGES=[['Before Emma',''],['The early years','Ages 0 to 4'],['School days','Ages 5 to 9'],['Growing up','Ages 10 to 14'],['These last years','Ages 15 to 18']];
+const COLORS=[['Red','#c8202f'],['Maroon','#7a1f2b'],['Orange','#f07d1f'],['Gold','#f4b92e'],['Yellow','#ffe14d'],['Green','#1f8a4c'],['Dark green','#14532d'],['Teal','#0f8b8d'],['Light blue','#5aa9e6'],['Blue','#1f4fbf'],['Navy','#14284a'],['Purple','#5b2a91'],['Pink','#ec5f93'],['Gray','#9aa3ad'],['Black','#1b1d22'],['White','#ffffff']];
+const MADE=['Paper','Clay','Watercolor','Real'];
+const by=(id)=>ACTIVITIES.find((a)=>a.id===id);
+const state={reason:'Graduation',theme:'celebration',byHand:false,stages:STAGES.map(()=>[])};
+let at=0, now=null;
+document.body.style.backgroundImage=`url(${PICTURES.table})`;
+
+const drawing=(a,colors)=>{
+  const s=a.jersey&&colors?a.jersey:a.sign, shirt=s===a.jersey&&colors;
+  const line=s.strokes.map((d,i)=>`<path d="${d}" fill="${shirt&&i===0?colors[0]:'none'}" stroke="${shirt?colors[1]:'currentColor'}" stroke-width="${shirt?22:21}" stroke-linecap="round" stroke-linejoin="round"/>`).join('');
+  return `<svg viewBox="0 0 400 400" style="overflow:visible" aria-hidden="true">${line}${s.fills.map((d)=>`<path d="${d}" fill="${shirt?colors[1]:'currentColor'}"/>`).join('')}</svg>`;
+};
+const light=([c])=>{const n=parseInt(c.slice(1),16);return ((n>>16)*.3+((n>>8)&255)*.59+(n&255)*.11)>165};
+const paintGround=(e,a)=>{const [x,y]=a.ground;
+  e.style.background=a.surface==='grass'?`repeating-linear-gradient(90deg,${x} 0 34px,${y} 34px 68px)`:a.surface==='boards'?`repeating-linear-gradient(0deg,${x} 0 21px,${y} 21px 22px)`:`linear-gradient(135deg,${x},${y})`;
+  if(light(a.ground)){e.style.color='#3a2a22';e.style.textShadow='none'}};
+
+function open(id){for(const s of ['main','pick','one'])$(s).classList.toggle('on',s===id);if(id==='main')main();trail()}
+function trail(){
+  const names=[...new Set(state.stages.flat().map((p)=>by(p.id).name))];
+  const acts=names.length?names.slice(0,2).join(', ')+(names.length>2?` and ${names.length-2} more`:''):'No activities';
+  $('trail').replaceChildren(make('b',{textContent:'For Emma'}),...[state.reason,THEMES[state.theme][0],acts].flatMap((w,i)=>[make('i',{textContent:i?'›':'|'}),make('span',{textContent:w})]),make('em',{textContent:'Change'}));
+}
+function main(){
+  $('reasons').replaceChildren(...REASONS.map(([r,t])=>{const b=make('button',{className:'chip',textContent:r,onclick(){state.reason=r;if(!state.byHand)state.theme=t;main()}});b.setAttribute('aria-pressed',r===state.reason);return b}));
+  const suits=REASONS.find(([r])=>r===state.reason)[1];
+  $('themes').replaceChildren(...[suits,...Object.keys(THEMES).filter((t)=>t!==suits)].map((t)=>{
+    const pic=make('span',{className:'pic'});pic.style.backgroundImage=`url(${PICTURES[t]})`;
+    const b=make('button',{className:'theme',onclick(){state.theme=t;state.byHand=t!==suits;main()}},pic,make('b',{textContent:THEMES[t][0]}),make('small',{textContent:THEMES[t][1]}));
+    if(t===suits)b.append(make('u',{textContent:'Suits it'}));
+    b.setAttribute('aria-pressed',t===state.theme);return b}));
+  $('stages').replaceChildren(...STAGES.map(([name,ages],i)=>{
+    const lane=make('div',{className:'lane'}), here=state.stages[i];
+    if(!here.length){const e=make('div',{className:'place empty'},make('span',{textContent:THEMES[state.theme][0]}));e.style.backgroundImage=`url(${PICTURES[state.theme]})`;lane.append(e)}
+    for(const p of here){const a=by(p.id),b=make('button',{className:'place act',onclick(){at=i;now=p;one()}});b.innerHTML=drawing(a,p.colors);b.append(a.name);paintGround(b,a);lane.append(b)}
+    if(here.length<3)lane.append(make('button',{className:'add',textContent:here.length?'+ Another':'+ Activity',onclick(){at=i;pick()}}));
+    return make('div',{className:'stage'},make('b',{textContent:name}),make('small',{textContent:ages||'Before they were born'}),lane)}));
+  trail();
+}
+function pick(){
+  $('pick-title').textContent=STAGES[at][0];$('find').value='';tiles();open('pick');$('find').focus();
+}
+function tiles(){
+  const q=$('find').value.trim().toLowerCase(), all=ACTIVITIES.filter((a)=>a.name.toLowerCase().includes(q));
+  $('list').replaceChildren(...[...new Set(all.map((a)=>a.group))].flatMap((g)=>[make('h3',{textContent:g}),make('div',{className:'tiles'},...all.filter((a)=>a.group===g).map((a)=>{
+    const b=make('button',{className:'tile',onclick(){
+      const before=state.stages.flat().filter((p)=>p.id===a.id).at(-1);
+      now={id:a.id,colors:before?.colors?[...before.colors]:a.team?[...a.team]:undefined,made:before?.made??'Paper'};state.stages[at].push(now);one()}});
+    b.innerHTML=drawing(a);b.append(a.name);return b}))]));
+  if(!all.length)$('list').replaceChildren(make('p',{textContent:'Nothing by that name.'}));
+}
+function one(){
+  const a=by(now.id);open('one');$('one-title').textContent=`${a.name}, ${STAGES[at][0]}`;
+  $('big').style.color='#fff';paintGround($('big'),a);$('big').innerHTML=drawing(a,now.colors);
+  const rows=[];
+  if(now.colors)rows.push(make('div',{className:'row'},make('p',{textContent:'Colors'}),...[0,1].map((n)=>{
+    const d=make('div',{className:'dots'},make('span',{textContent:n?'Second':'First'}),...COLORS.map(([name,hex])=>{const b=make('button',{className:'dot',title:name,onclick(){now.colors[n]=hex;one()}});b.style.background=hex;b.setAttribute('aria-label',`${n?'Second':'First'} color: ${name}`);b.setAttribute('aria-pressed',now.colors[n]===hex);return b}));d.style.marginBottom='12px';return d})));
+  rows.push(make('div',{className:'row'},make('p',{textContent:'When they did it'}),make('div',{className:'chips'},...STAGES.map(([name],i)=>{
+    const on=state.stages[i].some((p)=>p.id===now.id), b=make('button',{className:'chip',textContent:name,onclick(){
+      if(i===at)return; if(on)state.stages[i]=state.stages[i].filter((p)=>p.id!==now.id);else if(state.stages[i].length<3)state.stages[i].push({...now,colors:now.colors&&[...now.colors]});one()}});b.setAttribute('aria-pressed',on);return b}))));
+  rows.push(make('div',{className:'row'},make('p',{textContent:'Made of'}),make('div',{className:'chips'},...MADE.map((m)=>{const b=make('button',{className:'chip',textContent:m,onclick(){now.made=m;one()}});b.setAttribute('aria-pressed',now.made===m);return b}))));
+  $('choices').replaceChildren(...rows);
+}
+$('trail').onclick=()=>open('main');$('done').onclick=()=>open('');$('pick-back').onclick=()=>open('main');$('find').oninput=tiles;
+$('one-done').onclick=()=>open('main');
+$('remove').onclick=()=>{state.stages[at]=state.stages[at].filter((p)=>p!==now);open('main')};
+addEventListener('keydown',(e)=>{if(e.key==='Escape')open($('main').classList.contains('on')?'':'main')});
+open('main');
+</script>
+</body>
+</html>
