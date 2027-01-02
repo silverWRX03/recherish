@@ -393,6 +393,7 @@ function One({
                 <Chip
                   on={!stage.colors}
                   onPress={() =>
+                    its.some((c) => c.colors) &&
                     change('Choose colors', (draft) => colorsEverywhere(draft, stage.id, colors))
                   }
                 >
@@ -401,6 +402,7 @@ function One({
                 <Chip
                   on={stage.colors !== undefined}
                   onPress={() =>
+                    stage.colors ||
                     change('Choose colors', (draft) => colorsHereOnly(draft, stage.id, colors))
                   }
                 >

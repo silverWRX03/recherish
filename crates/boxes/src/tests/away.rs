@@ -206,7 +206,7 @@ fn nobody_with_another_box_waits_for_a_drive_that_is_asleep() {
     // The shelf is looked at, or a change to Emma's box is tried again. Liam's is on the table meanwhile.
     let look = || drop(app.list());
     let save = || drop(app.save(id(EMMA), &a_box("Emily"), NOW).unwrap());
-    let photo = || drop(app.folders(id(EMMA)).unwrap());
+    let photo = || drop(app.folders(id(EMMA), true).unwrap());
     let jobs: [&(dyn Fn() + Sync); 3] = [&look, &save, &photo];
     for (n, job) in jobs.into_iter().enumerate() {
         *desk.asked.lock().unwrap() = 0;
@@ -223,7 +223,7 @@ fn nobody_with_another_box_waits_for_a_drive_that_is_asleep() {
             }
             let liams = a_box_with(LIAM, &["Liam"], "");
             app.save(id(LIAM), &liams, NOW).unwrap();
-            app.folders(id(LIAM)).unwrap();
+            app.folders(id(LIAM), true).unwrap();
             app.open(id(LIAM), NOW).unwrap();
             assert!(!waits.is_finished(), "{n}: Liam's box had to wait");
             desk.is(Is::Here);

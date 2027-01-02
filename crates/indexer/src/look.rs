@@ -1,6 +1,6 @@
 //! Walking what was dropped, and sorting it out before anything is copied.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ffi::OsString;
 use std::fs;
 use std::io::BufReader;
@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::{Arc, Mutex, PoisonError};
 
+use boxes::{can_be_taken_out, open_source};
 use rayon::prelude::*;
 use windows_sys::Win32::Storage::FileSystem::{
     FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_HIDDEN, FILE_ATTRIBUTE_OFFLINE,
@@ -151,6 +152,13 @@ impl Found {
             sum.bytes += f.bytes;
         }
         sum
+    }
+
+    /// Whether any of it lies on a stick, a card or a disc: what stays there is gone with it.
+    pub fn can_be_taken_out(&self) -> bool {
+        let drives = self.files.iter().filter_map(|f| f.path.ancestors().last());
+        let drives: HashSet<&Path> = drives.collect();
+        drives.into_iter().any(can_be_taken_out)
     }
 
     /// The same without the files still online, when the answer is "Skip them".
@@ -469,7 +477,7 @@ fn live_pairs(files: &[Incoming], stop: &Stop) -> Vec<LivePair> {
         // One in a zip is read when it is copied out.
         .filter(|f| f.beside.is_some() && !f.in_cloud && f.inside.is_none() && !stop.asked())
         .filter_map(|f| {
-            let movie = fs::File::open(&f.path).ok()?;
+            let movie = open_source(&f.path).ok()?;
             let record = read_movie(BufReader::new(movie), f.bytes, &clock).ok()??;
             live_pair(f, &record)
         })

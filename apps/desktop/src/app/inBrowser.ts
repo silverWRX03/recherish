@@ -128,6 +128,8 @@ export const inBrowser: Keeper = {
   },
   sound: async (id, { name }, anyway) => (anyway ? null : inBrowser.original(id, name)),
   makeCopiesAgain: async () => false,
+  // Here everything was copied as it came: a page is given files, and can't go back to where they lie.
+  keepShown: async () => ({ ended: 'done', nowhere: [] }),
   async putSmallCopy(id, name, data) {
     await writeFile(await dir(['cache', id]), name, data);
   },

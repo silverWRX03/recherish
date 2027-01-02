@@ -259,11 +259,11 @@ fn ending_of(path: &Path) -> Option<String> {
     Some(path.extension()?.to_str()?.to_ascii_lowercase())
 }
 
-fn failed(path: &Path, why: &Failed) -> Why {
+fn failed(why: &Failed) -> Why {
     diary::note("a sound can't be measured", [why.into()]);
     Why {
         kind: "failed",
-        more: format!("{}: {why:?}", path.display()),
+        more: format!("a sound: {why:?}"),
     }
 }
 
@@ -271,7 +271,7 @@ fn failed(path: &Path, why: &Failed) -> Why {
 /// for exactly as long as the voice.
 pub fn lasts(ffmpeg: &Ffmpeg, path: &Path) -> Answer<f64> {
     let record = ffmpeg.record(path, &|| false);
-    let record = record.map_err(|why| failed(path, &why))?;
+    let record = record.map_err(|why| failed(&why))?;
     let track = record.sound.filter(|_| record.picture.is_none());
     let track = track
         .ok_or_else(|| Why::asked_wrong("nothing to hear in it"))?
@@ -282,7 +282,7 @@ pub fn lasts(ffmpeg: &Ffmpeg, path: &Path) -> Answer<f64> {
         "-map 0:{track} -ac 1 -ar 1000 -f s16le pipe:1"
     )));
     let all = ffmpeg.run_now(how, PATIENCE, &|| false);
-    let thousandths = all.map_err(|why| failed(path, &why))?.len() / 2;
+    let thousandths = all.map_err(|why| failed(&why))?.len() / 2;
     if thousandths == 0 {
         return Err(Why::asked_wrong("nothing to hear in it"));
     }

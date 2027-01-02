@@ -2,35 +2,24 @@
 //! were a folder (G2). Google Photos and iCloud.com hand out photos that way.
 //!
 //! A zip has a list of what is in it at its end. Only that is read to look it through; each photo is
-//! taken out as it is copied into the box, and nothing is ever unpacked beside it.
+//! taken out as it is wanted, and nothing is ever unpacked beside it.
 
-use std::fs::{File, OpenOptions};
+use std::fs::File;
 use std::io::{self, BufReader, Read, Seek, SeekFrom};
-use std::os::windows::fs::{FileExt, OpenOptionsExt};
+use std::os::windows::fs::FileExt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use windows_sys::Win32::Storage::FileSystem::{
-    FILE_FLAG_SEQUENTIAL_SCAN, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE,
-};
+use boxes::{Piece, Stamp, open_source};
 use zip::ZipArchive;
 use zip::read::{ZipArchiveMetadata, ZipReadOptions};
 
 use crate::dates::Clock;
 
 /// How much is read at a time to unpack from.
-const PIECE: usize = 256 * 1024;
+const AT_A_TIME: usize = 256 * 1024;
 /// A zip can say any size it likes. These are added up, so none counts for more than this.
 const BIGGEST: u64 = 1 << 40;
-
-/// Opens one of the person's own files: only to read, and leaving other programs free to use it.
-pub(crate) fn open_source(path: &Path) -> io::Result<File> {
-    OpenOptions::new()
-        .read(true)
-        .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE)
-        .custom_flags(FILE_FLAG_SEQUENTIAL_SCAN)
-        .open(path)
-}
 
 #[derive(Clone, Debug)]
 pub(crate) struct Source {
@@ -47,9 +36,28 @@ impl Source {
             Some(inside) => inside.read(with),
         }
     }
+
+    /// How it is found again: where it lies, and how large and how old the file is now.
+    pub fn piece(&self) -> io::Result<Piece> {
+        Ok(match &self.inside {
+            None => Piece {
+                path: self.path.clone(),
+                in_zip: None,
+                stamp: Stamp::of(&self.path)?,
+            },
+            Some(InZip { zip, at }) => Piece {
+                path: zip.path.clone(),
+                in_zip: Some(*at),
+                stamp: zip.stamp,
+            },
+        })
+    }
 }
 
 pub(crate) struct Zip {
+    path: PathBuf,
+    /// When it was opened.
+    stamp: Stamp,
     file: Shared,
     list: Arc<ZipArchiveMetadata>,
 }
@@ -76,14 +84,20 @@ impl Zip {
     /// Reads the list of what is in it. Fails for a download that was cut off, as the list comes last.
     pub fn open(path: &Path) -> io::Result<Arc<Self>> {
         let file = open_source(path)?;
-        let long = file.metadata()?.len();
+        let about = file.metadata()?;
+        let long = about.len();
         let file = Shared {
             file: Arc::new(file),
             at: 0,
             long,
         };
-        let list = ZipArchive::new(BufReader::with_capacity(PIECE, file.clone()))?.metadata();
-        Ok(Arc::new(Self { file, list }))
+        let list = ZipArchive::new(BufReader::with_capacity(AT_A_TIME, file.clone()))?.metadata();
+        Ok(Arc::new(Self {
+            path: path.to_owned(),
+            stamp: Stamp::said(&about),
+            file,
+            list,
+        }))
     }
 
     /// The files in it, but for hidden ones: a Mac puts a "__MACOSX" folder in every zip it makes.
@@ -128,11 +142,21 @@ impl Zip {
     }
 }
 
+/// Hands over one of the files in a zip, to be read from its start: for `Library::finding`, which knows which one.
+pub fn from_zip(
+    zip: &Path,
+    at: usize,
+    read: &mut dyn FnMut(&mut dyn Read) -> io::Result<()>,
+) -> io::Result<()> {
+    let zip = Zip::open(zip)?;
+    InZip { zip, at }.read(read)?
+}
+
 impl InZip {
     fn read<T>(&self, with: impl FnOnce(&mut dyn Read) -> T) -> io::Result<T> {
         let entry = self.zip.list.entry(self.at)?;
         let left = entry.size();
-        let mut file = BufReader::with_capacity(PIECE, self.zip.file.clone());
+        let mut file = BufReader::with_capacity(AT_A_TIME, self.zip.file.clone());
         let from = entry.with_reader(&mut file, ZipReadOptions::new())?;
         Ok(with(&mut Exactly { from, left }))
     }

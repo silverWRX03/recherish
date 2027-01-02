@@ -54,12 +54,21 @@ export const keptForTheNext = () => forTheNext.splice(0);
 /** Copies the boxes among what was dropped onto the shelf. Empty when none of it was a box. */
 export const bringIn = (held: number) => ask<string[]>('bring_in', { held });
 
-interface Looked {
+/** Whether there is room for what is written, and how much that is. */
+interface Takes {
+  room: 'fits' | 'big' | 'only photos' | 'none';
+  bytes: number;
+}
+
+/** What was found. By itself it says what is written when everything stays where it lies. */
+interface Looked extends Takes {
   files: number;
   boxes: boolean;
   online: { photos: number; movies: number; bytes: number; zips: number; zipBytes: number };
-  room: 'fits' | 'big' | 'only photos' | 'none';
-  bytes: number;
+  /** And this, when all of it is copied in. */
+  copied?: Takes;
+  /** Some of it is on a stick, a card or a disc, and is gone with that. */
+  onStick?: boolean;
   songs: number;
 }
 
@@ -78,7 +87,10 @@ export type Told =
   /** So many movies couldn't be played, and are in the keepsake as photos. */
   | { kind: 'asPhotos'; movies: number };
 
-/** Adds what is held to a box, asking first where the person has a say (S4, V6). */
+/**
+ * Adds what is held to a box, asking first where the person has a say (S4, V6). It stays where it lies (Decided #62),
+ * unless they want it copied in: always (`how.copyIn`), or from a stick.
+ */
 export async function addFromPC(
   boxId: string,
   held: number,
@@ -126,8 +138,19 @@ export async function addFromPC(
     }
     // They know why there is nothing to add.
     if (skipped && found.files === 0) return nothing('stopped');
-    if (found.room === 'none') return nothing('no room');
-    if (found.room === 'only photos') {
+    let copyIn = how.copyIn ?? false;
+    if (!copyIn && found.onStick && found.copied && found.copied.room !== 'none') {
+      copyIn = await how.ask({
+        words: 'These are on a stick. Copy them in?',
+        more: `About ${size(found.copied.bytes)}.`,
+        yes: 'Copy them',
+        no: 'Leave them',
+      });
+      if (how.stop.aborted) return nothing('stopped');
+    }
+    const { room, bytes } = (copyIn && found.copied) || found;
+    if (room === 'none') return nothing('no room');
+    if (room === 'only photos') {
       const yes = await how.ask({
         words: 'There’s only room for the photos.',
         more: 'The movies need more than this PC has free.',
@@ -136,9 +159,9 @@ export async function addFromPC(
       });
       if (!yes || how.stop.aborted) return nothing('stopped');
       found = await ask<Looked>('leave_out', { held, movies: true, id: boxId });
-    } else if (found.room === 'big') {
+    } else if (room === 'big') {
       const yes = await how.ask({
-        words: `These need about ${size(found.bytes)} of space.`,
+        words: `These need about ${size(bytes)} of space.`,
         yes: 'Add them',
         no: 'Not now',
       });
@@ -152,7 +175,7 @@ export async function addFromPC(
         if (told.id) void landed(boxId, told.id, how);
       }
     });
-    const adding = { held, id: boxId, known: [...known], tell };
+    const adding = { held, id: boxId, known: [...known], copyIn, tell };
     const { assets, came, ...result } = await ask<Added>('add_held', adding);
     const { songs } = found;
     return { ...result, songs, came: assets.map((asset, i) => ({ asset, ...came[i] })) };

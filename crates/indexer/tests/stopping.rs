@@ -45,7 +45,7 @@ fn a_stop_midway_leaves_what_was_added_whole() {
     let added = result.assets.len();
     assert!((9..40).contains(&added), "{added}");
     assert_eq!((result.not_opened.len(), result.duplicates), (0, 0));
-    assert_whole(&places, &result.assets, 0);
+    assert_whole(&places, &result.assets);
     // Going on later adds the rest.
     let known: HashSet<String> = result
         .assets
@@ -114,12 +114,14 @@ fn a_stop_in_the_middle_of_a_long_movie_leaves_nothing_of_it() {
     let adding = Adding {
         disk: &Halfway(&stop),
         threads: 2,
+        copy_in: true,
         ..adding(&places, &known)
     };
     let result = adding.add(&found, &stop, &|_| stop.stop());
     assert_eq!(result.ended, Ended::Stopped);
-    assert_whole(&places, &result.assets, 0);
     assert_eq!(result.assets.len(), 1);
+    assert_eq!(names_in(&places.originals).len(), 1);
+    assert_eq!(names_in(&places.cache).len(), 2);
 }
 
 #[test]
@@ -137,6 +139,7 @@ fn a_full_disk_ends_it_and_keeps_what_was_added() {
     ] {
         let out = tempfile::TempDir::new_in(temp.path()).unwrap();
         let places = places(&out);
+        let room = if copies_in() { room } else { room / 5 };
         let disk = Filling {
             left: Mutex::new(room),
             error,
@@ -155,7 +158,7 @@ fn a_full_disk_ends_it_and_keeps_what_was_added() {
             (0, 0),
             "no photo is to blame"
         );
-        assert_whole(&places, &result.assets, 0);
+        assert_whole(&places, &result.assets);
     }
 }
 
@@ -163,10 +166,13 @@ fn a_full_disk_ends_it_and_keeps_what_was_added() {
 fn a_box_that_cant_be_reached_adds_nothing() {
     let temp = temp();
     let found = folder_of(2, &temp.path().join("in"));
-    let places = Places {
-        originals: put(temp.path(), "a file, not a folder", b"x").join("originals"),
-        cache: temp.path().join("cache"),
-    };
+    let file = put(temp.path(), "a file, not a folder", b"x");
+    let mut places = places(&temp);
+    if copies_in() {
+        places.originals = file.join("originals");
+    } else {
+        places.cache = file.join("cache");
+    }
     let result = adding(&places, &HashSet::new()).add(&found, &Stop::default(), &quiet);
     assert_eq!((result.ended, result.assets.len()), (Ended::CantWrite, 0));
 }
@@ -292,13 +298,16 @@ fn every_photo_goes_in_past_a_slow_virus_checker() {
     };
     let result = adding.add(&found, &Stop::default(), &quiet);
     assert_eq!((result.ended, result.assets.len()), (Ended::Finished, 6));
-    assert_whole(&places, &result.assets, 0);
+    assert_whole(&places, &result.assets);
 }
 
 #[test]
 fn a_photo_that_is_never_let_go_of_is_left_out_alone() {
     // An original, and one of the small copies of the photo after it.
-    for (kind, which) in [(true, 1), (false, 4)] {
+    for (kind, which) in [(true, 1), (false, 2)] {
+        if kind && !copies_in() {
+            continue;
+        }
         for what in [Does::NeverLetsGo, Does::TakesItAway] {
             let temp = temp();
             let found = folder_of(8, &temp.path().join("in"));
@@ -343,7 +352,8 @@ fn a_photo_that_is_never_let_go_of_is_left_out_alone() {
             let left = left(&places.originals) + left(&places.cache);
             assert_eq!(left, usize::from(what == Does::NeverLetsGo), "{case}");
             let there = names_in(&places.originals).len();
-            assert_eq!(there, 7 + usize::from(left == 1 && kind), "{case}");
+            let want = if copies_in() { 7 } else { 0 };
+            assert_eq!(there, want + usize::from(left == 1 && kind), "{case}");
         }
     }
 }
@@ -379,6 +389,7 @@ fn stop_is_heard_while_a_file_is_waited_for() {
     let adding = Adding {
         disk: &disk,
         patience: Duration::from_secs(600),
+        copy_in: true,
         ..adding(&places, &known)
     };
     let (stop, begun) = (Stop::default(), Instant::now());
@@ -452,7 +463,7 @@ fn photos_go_on_while_movies_are_measured() {
         });
         assert_eq!(helper.in_vain.load(Relaxed), 0, "{threads}");
         assert_eq!((result.ended, result.assets.len()), (Ended::Finished, 9));
-        assert_whole(&places, &result.assets, 0);
+        assert_whole(&places, &result.assets);
         // Each is said by name.
         let names: Vec<String> = (0..8).map(|i| format!("0 tape {i}")).collect();
         let late: Vec<_> = names.iter().map(|n| (n.as_str(), Why::TooLong)).collect();
@@ -492,7 +503,7 @@ fn a_decoder_that_panics_costs_one_file() {
     .add(&found, &Stop::default(), &quiet);
     assert_eq!((result.assets.len(), result.not_opened.len()), (3, 3));
     assert_eq!(result.ended, Ended::Finished);
-    assert_whole(&places, &result.assets, 0);
+    assert_whole(&places, &result.assets);
 }
 
 #[test]
@@ -573,7 +584,7 @@ fn what_is_taken_away_while_it_is_added_costs_only_itself() {
     assert_eq!(result.ended, Ended::Finished);
     assert_eq!((result.assets.len(), result.turned_away.len()), (30, 30));
     assert!(result.turned_away.iter().all(|a| a.why == Why::Unreadable));
-    assert_whole(&places, &result.assets, 0);
+    assert_whole(&places, &result.assets);
 }
 
 /// Files spoiled in every way: each is added or turned away, and it always comes to an end.
@@ -622,10 +633,22 @@ fn spoiled_files_never_stop_the_rest() {
     assert_eq!(result.ended, Ended::Finished);
     let dealt_with = result.assets.len() + result.turned_away.len() + result.duplicates;
     assert_eq!(dealt_with, whole.len() * 60);
-    let working = result
-        .assets
-        .iter()
-        .filter(|a| places.cache.join(working_name(&a.id)).exists())
-        .count();
-    assert_whole(&places, &result.assets, working);
+    assert_whole(&places, &result.assets);
+}
+
+#[test]
+fn all_of_it_when_they_are_copied_in() {
+    copying_in(&[
+        a_stop_midway_leaves_what_was_added_whole,
+        a_full_disk_ends_it_and_keeps_what_was_added,
+        a_box_that_cant_be_reached_adds_nothing,
+        a_file_another_program_holds_is_turned_away_alone,
+        every_photo_goes_in_past_a_slow_virus_checker,
+        a_photo_that_is_never_let_go_of_is_left_out_alone,
+        where_nothing_can_be_renamed_it_ends_and_blames_no_photo,
+        photos_go_on_while_movies_are_measured,
+        a_decoder_that_panics_costs_one_file,
+        what_is_taken_away_while_it_is_added_costs_only_itself,
+        spoiled_files_never_stop_the_rest,
+    ]);
 }

@@ -1,4 +1,4 @@
-//! Copying a file into the box and fingerprinting it, in one read.
+//! Reading a file and fingerprinting it, in one read, and copying it into the box if that is wanted.
 
 use std::collections::HashSet;
 use std::fs;
@@ -110,6 +110,20 @@ pub(crate) fn fingerprint(
     stopped: &dyn Fn() -> bool,
 ) -> Result<String, NotCopied> {
     read_through(from, stopped, |_| Ok(()))
+}
+
+/// All of a file, for one that isn't long, and its fingerprint.
+pub(crate) fn read_whole(
+    from: &[Source],
+    long: u64,
+    stopped: &dyn Fn() -> bool,
+) -> Result<(Vec<u8>, String), NotCopied> {
+    let mut all = Vec::with_capacity(usize::try_from(long).unwrap_or_default());
+    let hash = read_through(from, stopped, |piece| {
+        all.extend_from_slice(piece);
+        Ok(())
+    })?;
+    Ok((all, hash))
 }
 
 /// Reads a file to its end and gives its fingerprint: the SHA-256 of all of it, in lowercase hex, as

@@ -1,4 +1,5 @@
-//! Adding photos and home movies from the PC (docs/phases/phase-2.md, "Adding from the PC").
+//! Adding photos and home movies from the PC (docs/phases/phase-2.md, "Adding from the PC", and
+//! docs/phases/phase-photos-stay.md: they stay where they are).
 //!
 //! It does what `importer.ts` does in the browser, straight from the disk: the same ids, the same
 //! small copies, the same dates and the same counts, so a box looks the same whichever way a photo
@@ -7,8 +8,9 @@
 //! 1. [`look`] walks what was dropped and sorts it out. A zip is looked into like a folder. Nothing
 //!    still online is opened.
 //! 2. [`check_room`] says whether it will fit, before anything is copied (V6).
-//! 3. [`Adding::add`] copies, fingerprints, dates and shrinks, many files at once. While a photo is open it
-//!    is looked at: how sharp it is, what it looks like, and whether it is a picture of a screen.
+//! 3. [`Adding::add`] fingerprints, dates and shrinks, many files at once, and copies them into the box only if that
+//!    is wanted. While a photo is open it is looked at: how sharp it is, what it looks like, and whether it is a
+//!    picture of a screen.
 //!
 //! The files people drop are only ever opened for reading (invariant 3).
 
@@ -48,5 +50,6 @@ pub use kinds::Kind;
 pub use look::{Attributes, Found, InCloud, Incoming, LivePair, Pc, Stop, look, look_and_download};
 pub use movie::{MovieRecord, playable_now, read_movie, still_moment};
 pub use not_opened::{NotOpened, Why};
-pub use pictures::{GIVEN_EDGE, Picture, THUMB_SIZES, small_size, thumb_name, working_name};
+pub use pictures::{GIVEN_EDGE, Picture, Sizes, THUMB_SIZES, small_size, thumb_name, working_name};
 pub use room::{Disk, DriveRoom, NewFile, Room, check_room};
+pub use source::from_zip;

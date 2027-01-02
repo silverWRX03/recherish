@@ -14,13 +14,14 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::ffi::OsString;
 use std::fs::{self, File};
+use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::Duration;
 
-use boxes::{A_MINUTE, BoxId, Library, patiently, patiently_for};
+use boxes::{A_MINUTE, BoxId, Error, Library, patiently, patiently_for};
 use recherish_ffmpeg::{AS_AAC, Failed, Ffmpeg, Sound, Sounding, copied, file, words};
 use serde::{Deserialize, Serialize};
 use tauri::async_runtime::{Receiver, Sender, channel};
@@ -28,15 +29,35 @@ use tauri::{AppHandle, Manager, State};
 
 use crate::boxes_on_pc::{Answer, Boxes, Why};
 use crate::diary;
+use crate::keeping::Reel;
+use crate::keepsakes::stem;
 
 /// A movie in a box, and the part of it that plays; or a message or a song, all of it.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug)]
 struct Part {
-    original: PathBuf,
+    /// Its file's name in the box.
+    name: String,
+    /// Where it can be read.
+    reel: Reel,
     /// The box's folder in the cache.
     cache: PathBuf,
     what: What,
     sounding: Sounding,
+}
+
+/// Wherever it is read: while it is copied into the box, it is the same part with the same copy.
+impl PartialEq for Part {
+    fn eq(&self, other: &Self) -> bool {
+        self.is() == other.is()
+    }
+}
+
+impl Eq for Part {}
+
+impl Hash for Part {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.is().hash(state);
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -59,10 +80,18 @@ const TAIL_MS: u32 = 500;
 const STILL_WORK: Duration = Duration::from_secs(5 * 60);
 
 impl Part {
+    fn is(&self) -> (&Path, &str, What, Sounding) {
+        (&self.cache, &self.name, self.what, self.sounding)
+    }
+
     /// The movie's name in the box, without its ending.
-    fn id(&self) -> String {
-        let id = self.original.file_stem().unwrap_or_default();
-        id.to_string_lossy().into_owned()
+    fn id(&self) -> &str {
+        stem(&self.name)
+    }
+
+    /// The movie it is a part of, whichever part.
+    fn movie(&self) -> PathBuf {
+        self.cache.join(&self.name)
     }
 
     /// Its name says what it holds and how loud it is, so that one made for something else is never taken for
@@ -124,6 +153,10 @@ trait Maker: Send + Sync {
         wanted: &dyn Fn(&Path) -> bool,
         stopped: &dyn Fn() -> bool,
     ) -> Option<Plays>;
+    /// Whether what it is made from isn't there any more, as when a drive was pulled out. It may come back.
+    fn is_gone(&self, _: &Part) -> bool {
+        false
+    }
 }
 
 // ---- The line ---------------------------------------------------------------------------------------
@@ -152,18 +185,18 @@ struct Waiting {
     /// is to play all the same.
     hopeless: HashMap<Part, Plays>,
     asking: HashMap<Part, Vec<Sender<Plays>>>,
-    /// The copies of each original that may be needed again: one for each scene of it on the table.
+    /// The copies of each movie that may be needed again: one for each scene of it on the table.
     wanted: HashMap<PathBuf, HashSet<PathBuf>>,
 }
 
 impl Waiting {
     fn wants(&mut self, part: &Part) {
-        let of_it = self.wanted.entry(part.original.clone()).or_default();
+        let of_it = self.wanted.entry(part.movie()).or_default();
         of_it.insert(part.copy());
     }
 
-    fn is_wanted(&self, original: &Path, copy: &Path) -> bool {
-        let of_it = self.wanted.get(original);
+    fn is_wanted(&self, movie: &Path, copy: &Path) -> bool {
+        let of_it = self.wanted.get(movie);
         of_it.is_some_and(|copies| copies.contains(copy))
     }
 }
@@ -232,7 +265,7 @@ impl Movies {
         };
         // Sound alone is soon made, however long it is.
         let ffmpeg = ffmpeg.waited_for(0.0);
-        Ok(ffmpeg.sound(&part.original, part.sounding, to, stopped)?)
+        Ok(ffmpeg.sound(&part.reel.file, part.sounding, to, stopped)?)
     }
 
     /// Whether a copy is being made, or somebody waits for one.
@@ -245,8 +278,8 @@ impl Movies {
 
     /// Lets go of every movie of a box, before the box is thrown away.
     pub fn leave(&self, library: &Library, id: BoxId) {
-        if let (Some(line), Ok((originals, _))) = (&self.line, library.where_kept(id)) {
-            line.leave(&originals);
+        if let (Some(line), Ok(cache)) = (&self.line, library.cache_of(id)) {
+            line.leave(&cache);
         }
     }
 }
@@ -279,7 +312,7 @@ impl Line {
     fn soon(&self, parts: Vec<Part>) {
         let mut state = self.lock();
         for part in &parts {
-            state.wanted.remove(&part.original);
+            state.wanted.remove(&part.movie());
         }
         for part in &parts {
             state.wants(part);
@@ -294,7 +327,7 @@ impl Line {
         } = &mut *state;
         let is_gone = |p: &Part| {
             wanted
-                .get(&p.original)
+                .get(&p.movie())
                 .is_some_and(|w| !w.contains(&p.copy()))
         };
         asked.retain(|p| !is_gone(p));
@@ -342,15 +375,13 @@ impl Line {
         Asked::Later(hear)
     }
 
-    fn leave(&self, folder: &Path) {
+    fn leave(&self, cache: &Path) {
         let mut state = self.lock();
-        let is_in = |part: &Part| part.original.starts_with(folder);
+        let is_in = |part: &Part| part.cache == cache;
         state.asked.retain(|p| !is_in(p));
         state.soon.retain(|p| !is_in(p));
         state.asking.retain(|p, _| !is_in(p));
-        state
-            .wanted
-            .retain(|original, _| !original.starts_with(folder));
+        state.wanted.retain(|movie, _| !movie.starts_with(cache));
         for (_, stop) in state.doing.iter().filter(|(p, _)| is_in(p)) {
             stop.store(true, Relaxed);
         }
@@ -367,7 +398,7 @@ impl Line {
             let stopped = || stop.load(Relaxed);
             let known = self.maker.look(&part, &stopped);
             let is_known = known.is_some();
-            let wanted = |copy: &Path| self.lock().is_wanted(&part.original, copy);
+            let wanted = |copy: &Path| self.lock().is_wanted(&part.movie(), copy);
             let plays = known.or_else(|| self.maker.make(&part, &wanted, &stopped));
             let mut state = self.lock();
             state.doing.retain(|(p, _)| *p != part);
@@ -375,10 +406,10 @@ impl Line {
                 for tell in state.asking.remove(&part).into_iter().flatten() {
                     let _ = tell.try_send(plays);
                 }
-                if !is_known && plays != Plays::Copy {
+                if !is_known && plays != Plays::Copy && !self.maker.is_gone(&part) {
                     state.hopeless.insert(part, plays);
                 }
-            } else if state.is_wanted(&part.original, &part.copy()) {
+            } else if state.is_wanted(&part.movie(), &part.copy()) {
                 // It was stopped, but by now it is shown again.
                 if state.asking.contains_key(&part) {
                     state.asked.push_front(part);
@@ -446,17 +477,25 @@ impl Maker for Ffmpeg {
             }
         }
     }
+
+    fn is_gone(&self, part: &Part) -> bool {
+        !part.reel.file.exists()
+    }
 }
 
 /// Whether the window plays the original. It is looked at only once.
 fn as_it_is(ffmpeg: &Ffmpeg, part: &Part, stopped: &dyn Fn() -> bool) -> bool {
+    // There is none to play.
+    if !part.reel.is_whole() {
+        return false;
+    }
     if part.plays().exists() {
         return true;
     }
     if part.doesnt_play().exists() {
         return false;
     }
-    let Ok(record) = ffmpeg.record(&part.original, stopped) else {
+    let Ok(record) = ffmpeg.record(&part.reel.file, stopped) else {
         return false;
     };
     let plays = match part.what {
@@ -503,16 +542,17 @@ fn copy(
 /// song, all of it.
 fn cut(ffmpeg: &Ffmpeg, part: &Part, to: &Path, stopped: &dyn Fn() -> bool) -> Result<(), Failed> {
     let What::Movie { from, to: end } = part.what else {
-        return ffmpeg.sound(&part.original, part.sounding, to, stopped);
+        return ffmpeg.sound(&part.reel.file, part.sounding, to, stopped);
     };
-    let movie = ffmpeg.look(&part.original, stopped)?;
-    let seconds = |ms: u32| f64::from(ms) / 1000.0;
+    let movie = ffmpeg.look(&part.reel.file, stopped)?;
+    let seconds = |ms: u32| f64::from(part.reel.at(ms)) / 1000.0;
     let shown = seconds(from)..seconds(end.saturating_add(TAIL_MS));
     ffmpeg.copy(&movie, Some(&shown), part.sounding, to, stopped)?;
     plays(ffmpeg, to, stopped)
 }
 
-fn plays(ffmpeg: &Ffmpeg, made: &Path, stopped: &dyn Fn() -> bool) -> Result<(), Failed> {
+/// Whether what was made plays in the window.
+pub fn plays(ffmpeg: &Ffmpeg, made: &Path, stopped: &dyn Fn() -> bool) -> Result<(), Failed> {
     // A virus checker may have it all to itself for a moment, and FFmpeg wouldn't wait.
     let _ = patiently(|| File::open(made));
     let made = ffmpeg.record(made, stopped)?;
@@ -534,7 +574,7 @@ fn give_part(ffmpeg: &Ffmpeg, part: &Part, to: &Path, giver: &Giver) -> Answer<b
         }
         Why {
             kind: "failed",
-            more: format!("{}: {why:?}", part.original.display()),
+            more: format!("{}: {why:?}", part.name),
         }
     };
     // Why nothing came of it, if that may be the movie's own doing.
@@ -545,7 +585,7 @@ fn give_part(ffmpeg: &Ffmpeg, part: &Part, to: &Path, giver: &Giver) -> Answer<b
             Err(why) => {
                 // Asked while what there is of it still takes its room.
                 (giver.well)()?;
-                patiently(|| File::open(&part.original))?;
+                patiently(|| File::open(&part.reel.file))?;
                 let _ = fs::remove_file(to);
                 Ok(Some(why))
             }
@@ -566,14 +606,14 @@ fn give_part(ffmpeg: &Ffmpeg, part: &Part, to: &Path, giver: &Giver) -> Answer<b
     eprintln!("a movie goes along as its still: {why:?}");
     diary::note("a movie goes along as its still", [(&why).into()]);
     let still = (giver.still)()?;
-    let record = ffmpeg.record(&part.original, giver.stopped);
+    let record = ffmpeg.record(&part.reel.file, giver.stopped);
     let sound = record.ok().and_then(|r| Some((r.sound?, r.kind)));
     let sound = sound.filter(|_| part.sounding != Sounding::Silent);
     for sound in sound.as_ref().map(Some).into_iter().chain([None]) {
         let made = stand_still(ffmpeg, part, shown, &still, sound, to, giver.stopped);
         match tried(made)? {
             None => {
-                let song = ffmpeg.is_a_song(&part.original, giver.stopped);
+                let song = ffmpeg.is_a_song(&part.reel.file, giver.stopped);
                 return Ok(!song.unwrap_or(false));
             }
             Some(because) => why = because,
@@ -594,7 +634,7 @@ fn stand_still(
     stopped: &dyn Fn() -> bool,
 ) -> Result<(), Failed> {
     let lasts = f64::from(end.saturating_add(TAIL_MS).saturating_sub(from)) / 1000.0;
-    let from = f64::from(from) / 1000.0;
+    let from = f64::from(part.reel.at(from)) / 1000.0;
     // Or a "%" in the name of a folder would be taken for a row of pictures. It is read once, and its picture held
     // below: with "-loop 1" one that is damaged gives no picture, and is read again and again for ever.
     let mut how: Vec<OsString> = words("-f image2 -pattern_type none -framerate 30 -i").collect();
@@ -610,7 +650,7 @@ fn stand_still(
             (format!("-ss {from:.3} -t {lasts:.3} "), String::new())
         };
         how.extend(words(&format!("{skip}-i")));
-        how.push(file(&part.original));
+        how.push(file(&part.reel.file));
         // Where it ends before the part does, it is quiet.
         how.extend(words(&format!(
             "-map 1:{} -af {cut}{},apad {AS_AAC} -b:a 160k",
@@ -679,12 +719,21 @@ pub struct Said {
 }
 
 impl Shown {
-    /// The most its copy can take, in bytes: `Ffmpeg::copy` holds it to 32 million bits a second, and
-    /// its sound is little beside that.
+    /// The most its copy can take, in bytes.
     pub fn at_most(&self) -> u64 {
-        let ms = self.to.saturating_sub(self.from).saturating_add(TAIL_MS);
-        u64::from(ms) * 4_200
+        at_most(self.to.saturating_sub(self.from).saturating_add(TAIL_MS))
     }
+
+    /// Whether there is anything to make its copy from.
+    pub fn is_there(&self, library: &Library, id: BoxId) -> Answer<()> {
+        part(library, id, self).map(drop)
+    }
+}
+
+/// The most that so many thousandths of a movie can take, in bytes: `Ffmpeg::copy` holds it to 32 million bits a
+/// second, and its sound is little beside that.
+pub fn at_most(ms: u32) -> u64 {
+    u64::from(ms) * 4_200
 }
 
 /// The file the window should play.
@@ -725,14 +774,24 @@ fn part_of(
     sounding: Sounding,
 ) -> Answer<Part> {
     // Asked for first, as it trusts no name.
-    let original = library.original(id, name)?;
-    let (_, cache) = library.where_kept(id)?;
-    Ok(Part {
-        original,
-        cache,
+    let reel = match what {
+        What::Movie { from, to } => Reel::with(library, id, name, &[from, to]),
+        What::Sound => library.original(id, name).map(Reel::whole),
+    };
+    let mut part = Part {
+        name: name.to_owned(),
+        reel: Reel::default(),
+        cache: library.cache_of(id)?,
         what,
         sounding,
-    })
+    };
+    match reel {
+        Ok(reel) => part.reel = reel,
+        // It was on a drive that was pulled out, perhaps. There is its copy.
+        Err(Error::NoSuchFile) if part.copy().exists() => {}
+        Err(why) => return Err(why.into()),
+    }
+    Ok(part)
 }
 
 /// What to play for a movie that is being looked at, answered when it can be played. With `anyway`,
@@ -788,13 +847,15 @@ async fn to_play(
             more: "nobody shows it any more".into(),
         })?,
     };
-    let (kind, file) = match plays {
-        Plays::Original => ("original", part.original),
-        Plays::Copy => ("small", part.copy()),
+    let (kind, name) = match plays {
+        Plays::Original => ("original", part.name),
+        Plays::Copy => {
+            let copy = part.copy();
+            let name = copy.file_name().unwrap_or_default();
+            ("small", name.to_string_lossy().into_owned())
+        }
         Plays::Nothing => return Ok(None),
     };
-    let name = file.file_name().unwrap_or_default();
-    let name = name.to_string_lossy().into_owned();
     Ok(Some(ToPlay { kind, name }))
 }
 
@@ -834,7 +895,7 @@ mod tests {
     impl Maker for Shared {
         fn look(&self, part: &Part, stopped: &dyn Fn() -> bool) -> Option<Plays> {
             if part.id().starts_with("asleep") {
-                self.0.begun.lock().unwrap().push(part.id());
+                self.0.begun.lock().unwrap().push(part.id().to_owned());
                 let start = Instant::now();
                 while !stopped() && start.elapsed().as_secs() < 3 {
                     thread::sleep(Duration::from_millis(1));
@@ -849,7 +910,7 @@ mod tests {
             _: &dyn Fn(&Path) -> bool,
             stopped: &dyn Fn() -> bool,
         ) -> Option<Plays> {
-            let name = part.id();
+            let name = part.id().to_owned();
             self.0.begun.lock().unwrap().push(name.clone());
             while !self.0.let_go.lock().unwrap().contains(&name) {
                 if stopped() {
@@ -881,10 +942,13 @@ mod tests {
         }
     }
 
+    /// "Emma/1.avi" is in her box.
     fn part(name: &str) -> Part {
+        let (of, name) = name.split_once('/').unwrap_or(("Dad", name));
         Part {
-            original: Path::new(r"C:\boxes").join(name),
-            cache: PathBuf::from(r"C:\cache"),
+            name: name.to_owned(),
+            reel: Reel::whole(Path::new(r"C:\boxes").join(of).join(name)),
+            cache: Path::new(r"C:\cache").join(of),
             what: What::Movie {
                 from: 1000,
                 to: 9000,
@@ -980,7 +1044,7 @@ mod tests {
         maker.has_begun(&["1"]);
         let two = line.ask(part("Emma/2.avi"), false);
         maker.has_begun(&["1", "2"]);
-        line.leave(Path::new(r"C:\boxes\Emma"));
+        line.leave(Path::new(r"C:\cache\Emma"));
         // Nobody holds anything of hers any more, and whoever waited is told.
         assert_eq!(hear(two), None);
         maker.has_begun(&["1", "2", "4"]);
@@ -1042,7 +1106,7 @@ mod tests {
         let (line, maker) = line(&["Emma/asleep.avi"]);
         maker.has_begun(&["asleep"]);
         let start = Instant::now();
-        line.leave(Path::new(r"C:\boxes\Emma"));
+        line.leave(Path::new(r"C:\cache\Emma"));
         assert!(start.elapsed().as_secs() < 2, "{:?}", start.elapsed());
     }
 
@@ -1080,7 +1144,8 @@ mod tests {
             let cache = temp.path().join("100%03d");
             fs::create_dir(&cache).unwrap();
             let part = Part {
-                original: temp.path().join(name),
+                name: name.to_owned(),
+                reel: Reel::whole(temp.path().join(name)),
                 cache,
                 what: What::Movie {
                     from: 1000,
@@ -1097,7 +1162,7 @@ mod tests {
                 "-f lavfi -i testsrc2=size=320x180:rate=30:duration={pictures} \
                  -f lavfi -i sine=duration={sound}:r=48000 {kind}"
             );
-            go(&ffmpeg, &made, file(&part.original));
+            go(&ffmpeg, &made, file(&part.reel.file));
             let still = temp.path().join("still.jpg");
             let red = "-f lavfi -i color=red:size=321x181 -frames:v 1 -pix_fmt yuvj444p -update 1";
             go(&ffmpeg, red, file(&still));
@@ -1198,7 +1263,7 @@ mod tests {
         let Some(home) = Home::with("a.mp4", 20.0, 20.0) else {
             return;
         };
-        let movie = &home.part.original;
+        let movie = &home.part.reel.file;
         let whole = fs::metadata(movie).unwrap().len();
         let file = File::options().write(true).open(movie).unwrap();
         file.set_len(whole / 25).unwrap();
@@ -1273,7 +1338,7 @@ mod tests {
         // Another program has it all to itself. It may be let go of before they try again.
         let _ = fs::remove_file(&home.to);
         let mut only_one = File::options();
-        let held = only_one.read(true).share_mode(0).open(&home.part.original);
+        let held = only_one.read(true).share_mode(0).open(&home.part.reel.file);
         assert_eq!(home.give().unwrap_err().kind, "failed");
         drop(held);
         home.give().unwrap();

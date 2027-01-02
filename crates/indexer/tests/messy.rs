@@ -359,8 +359,15 @@ fn a_messy_folder_lands_on_the_table() {
         let copied = places
             .originals
             .join(format!("{}.{}", asset.id, want.ending));
-        assert!(fs::read(copied).unwrap() == want.bytes, "{name}");
-        for size in THUMB_SIZES {
+        let whole = if copies_in() { &copied } else { &want.path };
+        assert!(fs::read(whole).unwrap() == want.bytes, "{name}");
+        let lies = result.lies.iter().find(|l| l.asset() == asset.id).unwrap();
+        assert_eq!(lies.hash, hash);
+        assert_eq!(lies.bytes, want.bytes.len() as u64);
+        // The folder may be written in another way.
+        let path = fs::canonicalize(&lies.pieces[0].path).unwrap();
+        assert_eq!(path, fs::canonicalize(&want.path).unwrap());
+        for &size in sizes_of(asset) {
             upright(
                 &places.cache.join(thumb_name(&asset.id, size)),
                 want.size,
@@ -373,9 +380,21 @@ fn a_messy_folder_lands_on_the_table() {
     ids.sort();
     assert_eq!(told.sorted(), ids);
 
-    // One scan, with one working copy, as large as the scan.
-    assert_whole(&places, &result.assets, 1);
+    assert_whole(&places, &result.assets);
+    // The large copies are made when they are wanted: for a scan there is a working copy, too, as large as the scan.
     let scan = by_name["Grandma 1961.tif"];
+    let file = want.iter().find(|w| w.path.ends_with("Grandma 1961.tif"));
+    let name = format!("{}.tif", scan.id);
+    let again = |sizes| {
+        let file = &file.unwrap().path;
+        copies_again(file, &name, &places.cache, sizes, &Pretend, &Pc).unwrap();
+        names_in(&places.cache).len()
+    };
+    let before = names_in(&places.cache).len();
+    assert_eq!(again(Sizes::Table), before);
+    assert_eq!(again(Sizes::All), before + 2);
+    let large = places.cache.join(thumb_name(&scan.id, 1280));
+    upright(&large, (2000, 1400), 1280, "the scan");
     upright(
         &places.cache.join(working_name(&scan.id)),
         (2000, 1400),
@@ -462,7 +481,7 @@ fn a_photo_without_its_end_mark_is_there_when_all_of_it_can_be_seen() {
     }
     let away = ["3 cut at 50", "4 cut at 80", "5 cut at 95"].map(|n| (n, Why::Damaged));
     assert_eq!(common::named(&result.not_opened), away);
-    assert_whole(&places, &result.assets, 0);
+    assert_whole(&places, &result.assets);
     assert_unchanged(&root, &before);
 }
 
@@ -485,7 +504,7 @@ fn what_the_box_has_is_not_added_again() {
     let again = adding(&places, &known).add(&found, &Stop::default(), &quiet);
     assert_eq!((again.assets.len(), again.duplicates), (2, 2));
     let all = [first.assets, again.assets].concat();
-    assert_whole(&places, &all, 0);
+    assert_whole(&places, &all);
 
     // The whole folder dropped again: nothing is written, so it can't fill the disk either.
     let known: HashSet<String> = all.iter().map(|a| a.content_hash.clone()).collect();
@@ -586,7 +605,7 @@ fn every_kind_of_scan_and_picture_opens() {
     let result = add_all(&[root], &places);
     assert_eq!(result.turned_away, []);
     assert_eq!(result.assets.len(), count + 1);
-    assert_whole(&places, &result.assets, 3);
+    assert_whole(&places, &result.assets);
 }
 
 /// Colors are kept: a photo from an iPhone carries its own profile, and so do its small copies.
@@ -603,7 +622,7 @@ fn a_photos_color_profile_goes_with_its_copies() {
     put(&root, "p3.jpg", &bytes);
     let places = places(&temp);
     let result = add_all(&[root], &places);
-    for size in THUMB_SIZES {
+    for &size in sizes_of(&result.assets[0]) {
         let copy = fs::read(places.cache.join(thumb_name(&result.assets[0].id, size))).unwrap();
         let mut copy = JpegDecoder::new(std::io::Cursor::new(copy)).unwrap();
         assert_eq!(copy.icc_profile().unwrap().as_ref(), Some(&profile));
@@ -651,8 +670,13 @@ fn a_disc_in_pieces_is_one_movie_for_each_recording() {
         (Some(90.0), Some(20.0))
     );
     assert!(one.path.ends_with(".vob"));
-    let copied = fs::read(places.originals.join(format!("{}.vob", one.id))).unwrap();
-    assert_eq!(copied, whole);
+    if copies_in() {
+        let copied = places.originals.join(format!("{}.vob", one.id));
+        assert_eq!(fs::read(copied).unwrap(), whole);
+    } else {
+        assert!(!places.originals.exists());
+        assert_eq!(result.lies[0].pieces.len(), 3);
+    }
     let hash: String = Sha256::digest(&whole)
         .iter()
         .map(|b| format!("{b:02x}"))
@@ -680,11 +704,25 @@ fn a_disc_in_pieces_is_one_movie_for_each_recording() {
 fn a_movies_small_copies_are_made_again() {
     let temp = temp();
     let places = places(&temp);
-    put(&places.originals, "a1.avi", b"old movie|5");
-    copies_again(&places, "a1.avi", &Pretend, &Pc).unwrap();
+    let again =
+        |file: PathBuf, name| copies_again(&file, name, &places.cache, Sizes::Table, &Pretend, &Pc);
+    let movie = put(temp.path(), "Swimming.AVI", b"old movie|5");
+    again(movie, "a1.avi").unwrap();
     for size in THUMB_SIZES {
         assert!(places.cache.join(thumb_name("a1", size)).is_file());
     }
-    put(&places.originals, "a2.avi", b"torn");
-    assert!(copies_again(&places, "a2.avi", &Pretend, &Pc).is_err());
+    let torn = put(temp.path(), "Torn.AVI", b"torn");
+    assert!(again(torn, "a2.avi").is_err());
+}
+
+#[test]
+fn all_of_it_when_they_are_copied_in() {
+    copying_in(&[
+        a_messy_folder_lands_on_the_table,
+        it_comes_out_the_same_however_the_work_is_shared,
+        a_photo_without_its_end_mark_is_there_when_all_of_it_can_be_seen,
+        what_the_box_has_is_not_added_again,
+        every_kind_of_scan_and_picture_opens,
+        a_disc_in_pieces_is_one_movie_for_each_recording,
+    ]);
 }

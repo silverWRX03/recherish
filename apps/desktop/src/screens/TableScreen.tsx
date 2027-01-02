@@ -86,6 +86,7 @@ import { Pills, type View } from './Pills.tsx';
 import { lidToWriteOn } from './ShoeBox.tsx';
 import { bringOthers, fannedOut, stackOf, withOthers } from './stack.ts';
 import { useAdding } from './useAdding.ts';
+import { useKeeping } from './useKeeping.ts';
 import { useLooking } from './useLooking.ts';
 import { useMarking } from './useMarking.ts';
 import { useMessages } from './useMessages.tsx';
@@ -739,6 +740,7 @@ export function TableScreen({ project }: { project: Project }) {
   const over = watching ? 'story' : lidOpen ? 'lid' : reading ? 'sheet' : null;
   const adding = useAdding(media, over, closeSheet, onArrived, onSounds);
   const { busy, addFiles } = adding;
+  useKeeping(project, busy);
 
   /**
    * A very full box has more in it than its keepsake shows. Whoever misses a photo looks for it here and picks

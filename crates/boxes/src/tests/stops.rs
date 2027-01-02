@@ -16,13 +16,21 @@ use crate::disk::Disk;
 use crate::testing::{
     EMMA, NOW, a_box, a_box_with, id, library_in, names_in, on_a_stick, place_in,
 };
-use crate::{Error, Library, Note};
+use crate::tests::lying::{app_in, lies, name_of, piece as lying_in};
+use crate::{Error, Kept, Library, Lies, Note};
 
 /// How long somebody speaks, in quarters of a second.
 const PIECES: u8 = 5;
 
 fn piece(n: u8) -> Vec<u8> {
     [n, 1].repeat(12_000)
+}
+
+/// Long enough to be read in several pieces.
+static MOVIE: [u8; 6_000_000] = [7; 6_000_000];
+
+fn where_it_lies(dir: &Path) -> Lies {
+    lies(&MOVIE, vec![lying_in(dir.join("swimming.jpg"), None)])
 }
 
 const STOPPED: i32 = 77;
@@ -44,6 +52,9 @@ fn work(name: &str, library: &Library, dir: &Path) -> Result<(), Error> {
         "open" => library.open(id(EMMA), later).map(drop),
         "create" => library.create(&new(), later).map(drop),
         "copy in" => library.copy_in(&dir.join("stick/Emma")).map(drop),
+        "keep" => library
+            .keep_whole(id(EMMA), &name_of(&MOVIE), &|| false)
+            .map(drop),
         "speak" => {
             let note = Note {
                 node_id: "n1".to_owned(),
@@ -78,14 +89,11 @@ fn the_process_that_stops() {
         }
         Ok(())
     };
-    let library = Library::on(
-        Disk {
-            hook: Some(Arc::new(hook)),
-            ..Disk::default()
-        },
-        place_in(&dir),
-        Vec::new(),
-    );
+    let disk = Disk {
+        hook: Some(Arc::new(hook)),
+        ..Disk::default()
+    };
+    let library = app_in(&dir, disk);
     work(&name, &library, &dir).unwrap();
 }
 
@@ -342,5 +350,34 @@ fn what_was_said_before_a_power_cut_is_found_on_its_photo() {
         assert!(all.starts_with(sound), "{at}");
         let left = names_in(&dir.join("boxes/Emma/media/originals"));
         assert_eq!(left, [said.original.file_name.as_str()], "{at}");
+    });
+}
+
+#[test]
+fn a_photo_half_copied_in_is_never_taken_for_a_whole_one() {
+    let set = |dir: &Path| {
+        fs::write(dir.join("swimming.jpg"), &MOVIE[..]).unwrap();
+        let library = app_in(dir, Disk::default());
+        library.create(&old(), NOW).unwrap();
+        let lies = vec![where_it_lies(dir)];
+        library.remember(id(EMMA), lies).unwrap();
+    };
+    stopped_everywhere("keep", set, |dir, finished, at| {
+        let library = app_in(dir, Disk::default());
+        let name = name_of(&MOVIE);
+        let in_box = library.is_in_box(id(EMMA), &name).unwrap();
+        assert!(in_box || !finished, "{at}");
+        // Whole, wherever it is read.
+        let path = library.original(id(EMMA), &name).unwrap();
+        assert!(fs::read(path).unwrap() == MOVIE, "{at}");
+        library.sweep();
+        let folder = dir.join("boxes/Emma/media/originals");
+        assert_eq!(names_in(&folder).len(), usize::from(in_box), "{at}");
+
+        // It goes on where it was.
+        let kept = library.keep_whole(id(EMMA), &name, &|| false).unwrap();
+        assert_eq!(kept == Kept::There, in_box, "{at}");
+        assert_eq!(names_in(&folder), [name], "{at}");
+        assert!(fs::read(dir.join("swimming.jpg")).unwrap() == MOVIE, "{at}");
     });
 }

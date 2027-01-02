@@ -4,6 +4,7 @@
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, BufReader, Write};
 use std::os::windows::ffi::OsStrExt;
+use std::os::windows::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 #[cfg(test)]
 use std::sync::Arc;
@@ -14,13 +15,20 @@ use windows_sys::Win32::Foundation::{
     ERROR_ACCESS_DENIED, ERROR_LOCK_VIOLATION, ERROR_SHARING_VIOLATION,
 };
 use windows_sys::Win32::Storage::FileSystem::{
-    MOVE_FILE_FLAGS, MOVEFILE_REPLACE_EXISTING, MOVEFILE_WRITE_THROUGH, MoveFileExW,
+    FILE_FLAG_SEQUENTIAL_SCAN, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE,
+    GetDiskFreeSpaceExW, MOVE_FILE_FLAGS, MOVEFILE_REPLACE_EXISTING, MOVEFILE_WRITE_THROUGH,
+    MoveFileExW,
 };
 
 #[cfg(test)]
 type Hook = Arc<dyn Fn(&'static str) -> io::Result<()> + Send + Sync>;
 #[cfg(test)]
 type Drives = Arc<dyn Fn(&Path) -> io::Result<()> + Send + Sync>;
+#[cfg(test)]
+type Free = Arc<dyn Fn(&Path) -> u64 + Send + Sync>;
+
+/// Always left free on each drive, so that Windows and everything else stay well.
+pub const SPARE: u64 = 2 << 30;
 
 /// The ending of a file that isn't finished yet.
 pub(crate) const NEW: &str = "new";
@@ -33,6 +41,9 @@ pub(crate) struct Disk {
     /// Takes the place of a drive that is slow, or away.
     #[cfg(test)]
     pub drives: Option<Drives>,
+    /// How many bytes are free, for a drive that is nearly full.
+    #[cfg(test)]
+    pub free: Option<Free>,
 }
 
 impl Disk {
@@ -53,6 +64,18 @@ impl Disk {
             drives(_folder)?;
         }
         Ok(())
+    }
+
+    /// Whether so many bytes more can be put on the drive `folder` is on, and enough is left free. The folder may not
+    /// be made yet. A drive that can't be asked may still have room: writing will tell.
+    pub fn has_room(&self, folder: &Path, bytes: u64) -> bool {
+        #[cfg(test)]
+        if let Some(free) = &self.free {
+            return free(folder) >= bytes.saturating_add(SPARE);
+        }
+        let there = folder.ancestors().find(|p| p.is_dir());
+        let free = there.and_then(|there| free_on(there).ok());
+        free.is_none_or(|free| free >= bytes.saturating_add(SPARE))
     }
 
     /// Writes a whole file beside the old one, makes sure it reached the disk, and swaps it in.
@@ -227,6 +250,27 @@ fn move_file(from: &Path, to: &Path, flags: MOVE_FILE_FLAGS) -> io::Result<()> {
     } else {
         Ok(())
     }
+}
+
+/// How many bytes are free for this person on the drive a folder is on.
+fn free_on(folder: &Path) -> io::Result<u64> {
+    let folder = wide(folder)?;
+    let mut free = 0;
+    let none = std::ptr::null_mut();
+    // SAFETY: the name ends in a zero, and the numbers not wanted may be null.
+    if unsafe { GetDiskFreeSpaceExW(folder.as_ptr(), &raw mut free, none, none) } == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(free)
+}
+
+/// Opens one of the person's own files: only to read, and leaving other programs free to use it.
+pub fn open_source(path: &Path) -> io::Result<File> {
+    OpenOptions::new()
+        .read(true)
+        .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE)
+        .custom_flags(FILE_FLAG_SEQUENTIAL_SCAN)
+        .open(path)
 }
 
 /// A path as Windows wants it, in the form that has no 260-letter limit.

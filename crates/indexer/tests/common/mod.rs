@@ -2,6 +2,7 @@
 #![allow(dead_code)]
 #![allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // Small numbers, all of them.
 
+use std::cell::Cell;
 use std::collections::{BTreeMap, HashSet};
 use std::fs::{self, File, FileTimes};
 use std::io;
@@ -38,6 +39,22 @@ pub fn places(temp: &TempDir) -> Places {
 
 pub fn quiet(_: Progress) {}
 
+thread_local! {
+    static COPY_IN: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Runs tests again with everything copied into the box too, as for photos on a stick. Otherwise they stay where
+/// they lie.
+pub fn copying_in(tests: &[fn()]) {
+    COPY_IN.set(true);
+    tests.iter().for_each(|test| test());
+    COPY_IN.set(false);
+}
+
+pub fn copies_in() -> bool {
+    COPY_IN.get()
+}
+
 /// What couldn't be opened: each by its name, and why.
 pub fn named(not_opened: &[NotOpened]) -> Vec<(&str, Why)> {
     let named = not_opened.iter().map(|n| (n.name.as_str(), n.why));
@@ -55,6 +72,7 @@ pub fn adding<'a>(places: &'a Places, known: &'a HashSet<String>) -> Adding<'a> 
     Adding {
         clock: clock(),
         helper: &Pretend,
+        copy_in: copies_in(),
         ..Adding::new(places, known)
     }
 }
@@ -339,20 +357,30 @@ pub fn names_in(folder: &Path) -> Vec<String> {
     names
 }
 
+/// The small copies an asset has once it is added.
+pub fn sizes_of(asset: &Asset) -> &'static [u32] {
+    match asset.kind {
+        AssetType::Image => &THUMB_SIZES[..2],
+        AssetType::Video => &THUMB_SIZES,
+    }
+}
+
 /// The box and the cache hold exactly what these assets need, whole, and nothing else.
-pub fn assert_whole(places: &Places, assets: &[Asset], working: usize) {
+pub fn assert_whole(places: &Places, assets: &[Asset]) {
     let mut originals: Vec<String> = assets
         .iter()
         .map(|a| a.path.strip_prefix("media/originals/").unwrap().to_string())
         .collect();
     originals.sort();
-    assert_eq!(names_in(&places.originals), originals);
-    assert_eq!(
-        names_in(&places.cache).len(),
-        assets.len() * THUMB_SIZES.len() + working
-    );
+    if copies_in() {
+        assert_eq!(names_in(&places.originals), originals);
+    } else {
+        assert!(!places.originals.exists());
+    }
+    let small: usize = assets.iter().map(|a| sizes_of(a).len()).sum();
+    assert_eq!(names_in(&places.cache).len(), small);
     for asset in assets {
-        for size in THUMB_SIZES {
+        for &size in sizes_of(asset) {
             let copy = image::open(places.cache.join(thumb_name(&asset.id, size))).unwrap();
             let long = asset.width.max(asset.height).min(size);
             assert_eq!(copy.width().max(copy.height()), long, "{asset:?}");

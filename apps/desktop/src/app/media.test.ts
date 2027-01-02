@@ -12,6 +12,9 @@ let stopped = false;
 /** Small copies that lie on the PC, and what was asked of it. Without a list, all of them. */
 let copies: Set<string> | undefined;
 let askedCopies: string[] = [];
+/** What small copies were to be made of, and what came of it. */
+let remade: string[] = [];
+let makes: boolean | 'nowhere' = true;
 /** Pictures the window has begun to fetch and doesn't have yet. */
 let coming: { src: string; comes: () => void; fails: () => void }[] = [];
 let slow = false;
@@ -36,7 +39,10 @@ vi.mock('./storage.ts', () => ({
     return !copies || copies.has(name) ? name : null;
   },
   wholePhoto: async (_: string, name: string) => name,
-  makeCopiesAgain: async () => true,
+  makeCopiesAgain: async (_: string, name: string, large: boolean) => {
+    remade.push(`${name}${large ? ' large' : ''}`);
+    return makes;
+  },
 }));
 
 vi.mock('./songs.ts', () => ({ songAddress: () => undefined }));
@@ -80,6 +86,8 @@ beforeEach(() => {
   stopped = false;
   copies = undefined;
   askedCopies = [];
+  remade = [];
+  makes = true;
   coming = [];
   slow = false;
   vi.stubGlobal(
@@ -453,4 +461,44 @@ it('leaves the page most of its time where it takes long to draw, as with ten th
   expect(told).toBeLessThan(6);
   // And nothing that came is left untold.
   await expect.poll(() => knows, { timeout: 3000 }).toBe(wanted);
+});
+
+it('has the largest small copy made when it is wanted, and not before', async () => {
+  const media = await cacheOf(photos(1));
+  copies = new Set();
+  media.srcFor('p0', 100);
+  await settled();
+  expect(remade).toEqual(['p0.jpg']);
+  media.srcFor('p0', 1200);
+  media.srcFor('p0', 400);
+  await settled();
+  expect(remade).toEqual(['p0.jpg', 'p0.jpg large']);
+});
+
+it('shows the small copy of a photo that is nowhere, until its folder is added again', async () => {
+  const media = await cacheOf(photos(2));
+  copies = new Set(['p0-480.jpg']);
+  makes = 'nowhere';
+  for (let n = 0; n < 5; n++) {
+    media.srcFor('p0', 1200);
+    media.srcFor('p1', 100);
+    media.srcFor('p0', 400);
+    await settled();
+  }
+  expect(media.srcFor('p0', 1200)).toBe('p0-480.jpg');
+  expect(media.srcFor('p1', 100)).toBeUndefined();
+  // Asked once for each, not every time the page is drawn, and nothing is tried here in the page.
+  expect([...remade].sort()).toEqual(['p0.jpg', 'p0.jpg large', 'p1.jpg']);
+
+  copies = undefined;
+  makes = true;
+  const before = media.version;
+  media.foundAgain(['p0', 'p1']);
+  await settled();
+  expect(media.version).toBeGreaterThan(before);
+  media.srcFor('p0', 1200);
+  media.srcFor('p1', 100);
+  await settled();
+  expect(media.srcFor('p0', 1200)).toBe('p0-1280.jpg');
+  expect(media.srcFor('p1', 100)).toBe('p1-160.jpg');
 });

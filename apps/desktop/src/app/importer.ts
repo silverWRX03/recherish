@@ -30,6 +30,11 @@ export interface ImportResult {
   duplicates: number;
   /** Songs that lay among them. They aren't added with the photos. */
   songs: number;
+  /**
+   * In the app: the ids of photos that are in the box already, were nowhere to be found any more, and are whole again.
+   * `MediaCache.foundAgain` wants to know.
+   */
+  again?: string[];
   /** How it ended. Whatever stopped it, everything in `came` is whole and in the box. */
   ended: 'finished' | 'stopped' | 'no room' | 'diskFull' | 'cantWrite' | 'a box';
 }
@@ -47,6 +52,8 @@ export interface Importing {
   /** A print has landed: its smallest picture. */
   onPhoto?(url: string): void;
   onCount?(done: number, total: number): void;
+  /** "Copy every photo in": in the app they stay where they lie otherwise. */
+  copyIn?: boolean;
   ask(question: Question): Promise<boolean>;
   stop: AbortSignal;
 }

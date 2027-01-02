@@ -6,6 +6,7 @@ mod damage;
 mod earlier;
 mod keeping;
 mod leaving;
+mod lying;
 mod messages;
 mod photos;
 mod shelf;

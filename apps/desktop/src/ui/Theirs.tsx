@@ -175,7 +175,7 @@ function Words<T extends string>({
             type="button"
             aria-pressed={value === now}
             className={`chip ${value === now ? 'chip--on' : ''}`}
-            onClick={() => onPick(value)}
+            onClick={() => value === now || onPick(value)}
           >
             {name}
           </button>
@@ -217,7 +217,7 @@ function Swatches({
             title={name}
             className="swatch"
             style={{ background: hex ?? paper }}
-            onClick={() => onPick(hex)}
+            onClick={() => now === hex || onPick(hex)}
           />
         ))}
         {children}

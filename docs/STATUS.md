@@ -135,6 +135,9 @@ still to come, and can happen in the app.
 
 ## Approved but not built yet
 
+- **Reason, theme, activities** (`docs/phases/phase-reason-theme-activities.md`, approved 2027-01-01, Decided #61): steps 1 to 3 are on the branch
+  `one-page`. Step 4, several activities in one stage, gets a sample to click through first.
+- **Photos stay where they are** (`docs/phases/phase-photos-stay.md`, approved the same day, Decided #62): being built on the same branch.
 - **"Look it over"** (`docs/phases/phase-look-over.md`, approved 2026-12-31, Decided #59): steps 1 to 3 are built. Step 4, a frame that starts on a likely
   good moment, waits for five to ten ordinary home movies from the owner. If it is no better than today it is left out.
 - **"Like the real thing"** (`docs/phases/phase-authentic.md`, approved the same day) is built on all 53. Left: whether the cheerleader keeps her

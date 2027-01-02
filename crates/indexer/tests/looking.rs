@@ -354,7 +354,7 @@ fn says_whether_it_fits_before_anything_is_copied() {
         originals: "C:\\box\\media\\originals".into(),
         cache: "D:\\cache".into(),
     };
-    let ask = |found: &Found, drives| check_room(found, &places, &drives).unwrap();
+    let ask = |found: &Found, drives| check_room(found, &places, true, &drives).unwrap();
     let small = 3 * 600 * 1024;
     let part = 25 * 1024 * 1024;
 
@@ -428,6 +428,33 @@ fn says_whether_it_fits_before_anything_is_copied() {
     assert_eq!(
         ask(&vast, Drives(GB, None)),
         Room::DoesntFit { bytes: u64::MAX }
+    );
+}
+
+#[test]
+fn what_stays_where_it_lies_needs_hardly_any_room() {
+    let temp = temp();
+    let root = temp.path();
+    put(root, "a.jpg", b"x");
+    put(root, "b.mp4", b"x");
+    let mut found = look_at(&[root]);
+    for f in &mut found.files {
+        f.bytes = 100 * GB;
+    }
+    let places = Places {
+        originals: "C:\\box\\media\\originals".into(),
+        cache: "D:\\cache".into(),
+    };
+    let ask = |drives| check_room(&found, &places, false, &drives).unwrap();
+    let bytes = 750 * 1024;
+    // Nothing goes on the drive with the boxes.
+    for (boxes, cache) in [(2 * GB, Some(2 * GB + bytes)), (2 * GB + bytes, None)] {
+        assert_eq!(ask(Drives(boxes, cache)), Room::Fits { bytes });
+    }
+    let photos = 150 * 1024;
+    assert_eq!(
+        ask(Drives(2 * GB, Some(2 * GB + bytes - 1))),
+        Room::OnlyPhotosFit { bytes, photos }
     );
 }
 

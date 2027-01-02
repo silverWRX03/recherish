@@ -8,7 +8,7 @@ use std::panic::Location;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use boxes::{BoxId, Library, OffsetDateTime, Place};
+use boxes::{BoxId, Library, Lies, OffsetDateTime, Piece, Place, Stamp};
 use recherish_ffmpeg::Ffmpeg;
 use recherish_indexer::{Giving, NoHelper};
 use serde_json::json;
@@ -18,6 +18,7 @@ use crate::adding::Hands;
 use crate::boxes_on_pc::{Why, now};
 use crate::diary::{self, Fact};
 use crate::filming::Filming;
+use crate::keeping::tests::kept;
 use crate::keepsakes::give_name;
 use crate::movies::{Giver, Movies};
 use crate::songs::Songs;
@@ -66,9 +67,10 @@ impl Family {
             },
             Vec::new(),
         );
+        let library = library.finding(home.join("lying"), recherish_indexer::from_zip);
         let text = A_BOX.replace("Wren", "Emmeline");
         let id = library.create(&text, now()).unwrap();
-        let (originals, _) = library.folders(id).unwrap();
+        let (originals, _) = library.folders(id, true).unwrap();
         Self {
             home,
             library,
@@ -100,7 +102,7 @@ fn boxes_break(family: &Family) {
     let of_tobias = library.create(&other.replace("Emmeline", "Tobias"), today);
     let of_tobias = of_tobias.unwrap();
     // The originals are in media/originals.
-    let (originals, _) = library.folders(of_tobias).unwrap();
+    let (originals, _) = library.folders(of_tobias, true).unwrap();
     let folder = originals.ancestors().nth(2).unwrap();
     fs::write(folder.join("project.json"), "{ \"Tobias\"").unwrap();
     let _ = fs::remove_dir_all(folder.join("backups"));
@@ -133,6 +135,85 @@ fn files_break(family: &Family) {
     told(Err::<(), _>(theirs));
     let theirs = tauri::Error::from(io::Error::other("Emmeline's window"));
     told(Err::<(), _>(theirs));
+}
+
+/// Of photos that stay where they are, in a folder that says whose they are.
+fn lying_breaks(family: &Family, ffmpeg: Option<&Ffmpeg>) {
+    let Family {
+        home, library, id, ..
+    } = family;
+    let theirs = home.join("Pictures of Tobias");
+    fs::create_dir(&theirs).unwrap();
+    let lies = |called: &str, digit: &str, bytes: u64| {
+        let path = theirs.join(called);
+        fs::write(&path, "Tobias wrote this, and no camera").unwrap();
+        let stamp = Stamp::of(&path).unwrap();
+        let piece = Piece {
+            path,
+            in_zip: None,
+            stamp,
+        };
+        Lies {
+            hash: digit.repeat(64),
+            bytes,
+            pieces: vec![piece],
+        }
+    };
+    let all = vec![
+        lies("Emmeline swims.mp4", "1", 1 << 30),
+        lies("First day.jpg", "2", 33),
+        lies("Porch song.jpg", "3", 33),
+    ];
+    let names: Vec<String> = all.iter().map(Lies::asset).collect();
+    let [movie, photo, other] = &names[..] else {
+        unreachable!("three were added")
+    };
+    library.remember(*id, all.clone()).unwrap();
+
+    // One that won't be cut, one that is another picture than it says, and one that is gone.
+    fs::remove_file(theirs.join("Porch song.jpg")).unwrap();
+    let names = [movie, photo, other].map(|name| match name == movie {
+        true => format!("{name}.mp4"),
+        false => format!("{name}.jpg"),
+    });
+    let names = names.each_ref().map(String::as_str);
+    kept(library, *id, ffmpeg.cloned(), &names).unwrap();
+    told(library.original(*id, names[2]));
+
+    // The app's own folder can't be written to, and then the box can't.
+    let blocked = home.join("lying of Tobias");
+    fs::write(&blocked, "").unwrap();
+    let place = Place {
+        boxes: home.join("Boxes of Quillhaven"),
+        cache: home.join("cache"),
+    };
+    let other = Library::new(place, Vec::new()).finding(blocked, recherish_indexer::from_zip);
+    told(other.remember(*id, all));
+    let media = family.originals.parent().unwrap();
+    fs::rename(media, media.with_file_name("media of Emmeline")).unwrap();
+    fs::write(media, "").unwrap();
+    told(kept(library, *id, ffmpeg.cloned(), &names[..2]));
+    fs::remove_file(media).unwrap();
+    fs::rename(media.with_file_name("media of Emmeline"), media).unwrap();
+}
+
+/// Where somebody keeps their photos is in no file of any box.
+fn no_box_says_where(boxes: &Path) {
+    let mut folders = vec![boxes.to_owned()];
+    let mut files = 0;
+    while let Some(folder) = folders.pop() {
+        for one in fs::read_dir(folder).unwrap().flatten() {
+            if one.file_type().unwrap().is_dir() {
+                folders.push(one.path());
+                continue;
+            }
+            files += 1;
+            let text = fs::read(one.path()).unwrap();
+            let text = String::from_utf8_lossy(&text);
+            assert!(!text.contains("Pictures of"), "{:?}", one.path());
+        }
+    }
+    assert!(files > 2);
 }
 
 /// Of movies and sounds, which FFmpeg says a lot about.
@@ -192,6 +273,8 @@ fn nobody_can_be_known_from_the_diary_or_the_report() {
     let built = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../ffmpeg/built");
     let ffmpeg = Ffmpeg::in_folder(&built);
     assert!(ffmpeg.is_some() || std::env::var_os("CI").is_none());
+    lying_breaks(&family, ffmpeg.as_ref());
+    no_box_says_where(&family.home.join("Boxes of Quillhaven"));
     let movies = ffmpeg.is_some_and(|ffmpeg| {
         movies_break(&family, &ffmpeg);
         true
@@ -227,6 +310,7 @@ fn nobody_can_be_known_from_the_diary_or_the_report() {
             "a scene has no still: FFmpeg refused",
             "a movie goes along as its still: FFmpeg refused",
             "a sound can't be measured: FFmpeg refused",
+            "what plays of a movie can't be kept: FFmpeg refused",
         ] {
             assert!(faults.contains(one), "{one}\n{faults}");
         }

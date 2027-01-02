@@ -1,16 +1,16 @@
 //! Hands photos and movies to the page, from the boxes and their small copies and nowhere else:
 //! `https://box.localhost/<box id>/original/<file>` and `/<box id>/small/<file>`. Our own songs are
-//! `/songs/<set>/<song>.m4a`.
+//! `/songs/<set>/<song>.m4a`. An original may still be where it lay on the PC: the page names it as if it were in the
+//! box, and only what was added to that box can be had.
 //!
 //! A movie is asked for in ranges, and gets a few megabytes at a time however much is asked, so
 //! jumping far into a very large one is as quick as starting it.
 
-use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 
-use boxes::{BoxId, Library};
+use boxes::{BoxId, Library, open_source};
 use tauri::http::{HeaderValue, Method, Request, Response, StatusCode, header};
 
 use crate::adding::Hands;
@@ -48,7 +48,10 @@ pub fn answer(
     };
     let range = request.headers().get(header::RANGE);
     let range = range.and_then(|v| v.to_str().ok());
-    read(&path, range, stays(asked)).unwrap_or_else(|e| {
+    // A photo is read where it lies, and may be called anything there. What it is, its name in the box says.
+    let by_name = asked.contains("/original/");
+    let kind = kind_of(if by_name { Path::new(asked) } else { &path });
+    read(&path, kind, range, stays(asked)).unwrap_or_else(|e| {
         eprintln!("a file can't be handed over: {e}");
         diary::note("a file can't be shown", [(&e).into()]);
         empty(StatusCode::NOT_FOUND)
@@ -79,8 +82,13 @@ fn find(library: &Library, path: &str) -> Option<PathBuf> {
     }
 }
 
-fn read(path: &Path, range: Option<&str>, stays: bool) -> io::Result<Response<Vec<u8>>> {
-    let mut file = File::open(path)?;
+fn read(
+    path: &Path,
+    kind: &'static str,
+    range: Option<&str>,
+    stays: bool,
+) -> io::Result<Response<Vec<u8>>> {
+    let mut file = open_source(path)?;
     let size = file.metadata()?.len();
     let part = match range.map(|r| part_of(r, size)) {
         None => 0..size,
@@ -105,7 +113,7 @@ fn read(path: &Path, range: Option<&str>, stays: bool) -> io::Result<Response<Ve
         "no-store"
     };
     let mut answer = Response::builder()
-        .header(header::CONTENT_TYPE, kind_of(path))
+        .header(header::CONTENT_TYPE, kind)
         .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff")
         .header(header::ACCEPT_RANGES, "bytes")
         // Only this window can ask, and it draws small copies from what it gets.
@@ -177,6 +185,8 @@ pub fn empty(status: StatusCode) -> Response<Vec<u8>> {
 
 #[cfg(test)]
 mod tests {
+    use std::fs::File;
+
     use super::*;
 
     #[test]
@@ -192,7 +202,7 @@ mod tests {
             ("/arriving/3", false),
             ("/songs/golden-hour/porch-light.m4a", false),
         ] {
-            let answer = read(&path, None, stays(asked))?;
+            let answer = read(&path, kind_of(&path), None, stays(asked))?;
             let said = &answer.headers()[header::CACHE_CONTROL];
             assert_eq!(said != "no-store", kept, "{asked}");
         }
@@ -246,7 +256,8 @@ mod tests {
         drop(file);
 
         let begun = std::time::Instant::now();
-        let answer = read(&path, Some(&format!("bytes={far}-")), true)?;
+        let range = format!("bytes={far}-");
+        let answer = read(&path, kind_of(&path), Some(&range), true)?;
         assert_eq!(answer.status(), StatusCode::PARTIAL_CONTENT);
         assert_eq!(answer.headers()[header::CONTENT_TYPE], "video/mp4");
         let said = format!("bytes {far}-{}/{size}", far + MOST_AT_ONCE - 1);
