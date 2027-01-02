@@ -1,5 +1,6 @@
 /** What the ground is made of: grass, boards, clay, water or paper, from afar and from close by. */
 import { smoothstep } from '@recherish/engine';
+import { TILE_WORLD, woodPicture } from '@recherish/table';
 import type { Favorite } from '@recherish/themes';
 import { big, box, OWN_SIZE, show, style } from './draw.ts';
 import { floorOf } from './floors.ts';
@@ -154,6 +155,18 @@ export const onBoards: GroundBuild = (stage, spec) => {
     background: `${pic(mottle('#ffffff', deep, 0.28))} 0 0/${3100 / k}px ${3100 / k}px, ${pic(image)} ${-whole.x / k}px ${-whole.y / k}px/${w / k}px ${h / k}px`,
   });
   return detail(stage, spec, image, { w, h, k: 1.5 * u });
+};
+
+/** The family's own table: the same boards as under the piles, a little nearer to one another. */
+export const onWood: GroundBuild = (stage, spec) => {
+  const { whole, k, u, colors } = spec;
+  const [w, h] = [TILE_WORLD.width * 0.75 * u, TILE_WORLD.height * 0.75 * u];
+  const at = `${-whole.x / k}px ${-whole.y / k}px/${w / k}px ${h / k}px`;
+  // Its boards come round again every so often: slow light and shade over them, and nobody finds the same one twice.
+  big(spec.into, 'show-ground', whole, k, {
+    background: `${pic(mottle('#ffe9c8', colors[1], 0.3))} 0 0/${4100 / k}px ${4100 / k}px, ${pic(woodPicture(true))} ${at}`,
+  });
+  return detail(stage, spec, woodPicture(), { w, h, k: 2 * u });
 };
 
 export const onSquares: GroundBuild = (stage, spec) => {

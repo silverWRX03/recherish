@@ -20,6 +20,9 @@
 .show[data-surface="paper"] {
   background: #e9dfcb;
 }
+.show[data-surface="wood"] {
+  background: #4f3423;
+}
 
 .show-world,
 .show-prints {
@@ -61,6 +64,13 @@
   top: 0;
   transform-origin: 0 0;
   will-change: transform;
+}
+.show-flower {
+  position: absolute;
+  left: 0;
+  top: 0;
+  max-width: none;
+  pointer-events: none;
 }
 /* A canvas is cut off at its own edge by the browser, though nothing of it ever lies past that. On ground that leans
    each one then took a picture of its own first: up to 86 of them in the last view, all drawn twice. */
@@ -545,6 +555,42 @@
   color: transparent !important;
   text-shadow: none !important;
 }
+/* A part's title on a card that was laid there, as on the family table. */
+.show-title--part.show-title--card > div {
+  position: relative;
+  padding: 0.34em 0.5em 0.4em;
+}
+.show-title--part.show-title--card b,
+.show-title--part.show-title--card em {
+  position: relative;
+  text-shadow: none;
+}
+.show-title--part.show-title--card b {
+  font:
+    440 1em / 1.05 "Fraunces Variable",
+    Georgia,
+    serif;
+  font-variation-settings:
+    "SOFT" 60,
+    "WONK" 1;
+}
+.show-title--part.show-title--card em {
+  font-size: max(38px, 0.22em);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.show-card {
+  position: absolute;
+  inset: 0;
+  border-radius: 4px;
+  background:
+    radial-gradient(circle at 70% 20%, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0) 55%),
+    var(--card);
+  box-shadow:
+    0 0 0 1px rgba(60, 38, 18, 0.16),
+    2px 3px 4px rgba(34, 18, 6, 0.34),
+    9px 14px 26px rgba(34, 18, 6, 0.34);
+}
 .show-lettered {
   position: absolute;
   pointer-events: none;
@@ -918,6 +964,19 @@
   background:
     radial-gradient(75% 65% at 18% -4%, rgba(255, 252, 240, 0.4), transparent 72%),
     radial-gradient(90% 90% at 48% 46%, transparent 55%, rgba(96, 66, 30, 0.34));
+}
+/* The end of the day over a quiet page, around one last warm glow (soft.ts). */
+.show-evening {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 66% 62% at 50% 46%,
+    rgba(255, 214, 150, 0.12),
+    rgba(168, 98, 38, 0.14) 46%,
+    rgba(98, 50, 18, 0.3) 80%,
+    rgba(58, 27, 10, 0.44)
+  );
 }
 /* The last view: light gathers on the name, and the rest steps back (finale.ts). */
 .show-finale {

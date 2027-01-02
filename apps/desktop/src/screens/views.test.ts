@@ -36,9 +36,24 @@ describe('a photo held up to be sorted', () => {
     expect(seen(print(w, h), 640, 480).top).toBeGreaterThan(121);
   });
 
+  it('a little wider, the line has its levels too, and a phone’s picture stays off it all the same', () => {
+    const phone = print(172, 374);
+    // Just before the levels come, and just after: beside the line, or else under it.
+    for (const width of [900, 901, 1000, 1180, 1460]) {
+      const { top, right } = seen(phone, width, 600);
+      const longest = width <= 900 ? width * 0.36 : 620;
+      if (right > width - 18 - longest) expect(top, `${width} wide`).toBeGreaterThan(74 + 39);
+      expect(top, `${width} wide`).toBeGreaterThan(61);
+    }
+  });
+
+  it('a wide picture stays under the line until that is in the bar', () => {
+    expect(seen(print(360, 270), 1460, 900).top).toBeGreaterThan(74 + 39);
+  });
+
   it('in a wide window the name is in the bar, and every photo has the same room', () => {
-    expect(seen(print(172, 374), 1440, 900).top).toBeCloseTo(
-      seen(print(280, 374), 1440, 900).top,
+    expect(seen(print(172, 374), 1480, 900).top).toBeCloseTo(
+      seen(print(280, 374), 1480, 900).top,
       5,
     );
   });

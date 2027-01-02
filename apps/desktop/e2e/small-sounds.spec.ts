@@ -1,6 +1,6 @@
 /** The small sounds under the music: on time in Watch, silent when the story stands still, and one row to be without. */
 import { expect, type Page, test } from '@playwright/test';
-import { gear, openStandInBox, settle, watchDuration } from './helpers.ts';
+import { about, chooseTheme, gear, openStandInBox, settle, watchDuration } from './helpers.ts';
 
 /** Writes down each small sound as it is handed to the PC, and where the story was then. */
 async function overhear(page: Page) {
@@ -81,9 +81,8 @@ test('a ball is heard as it comes down, and no more once somebody would rather b
 
 test('Remembrance is quiet, and says nothing of small sounds', async ({ page }) => {
   await openStandInBox(page, 12, { loves: 'tennis' });
+  await chooseTheme(page, 'Remembrance');
   await gear(page).click();
-  await page.getByRole('menuitemradio', { name: 'Remembrance' }).click();
-  await gear(page).click();
-  await expect(page.getByRole('menuitemradio', { name: 'Remembrance' })).toBeChecked();
+  await expect(about(page, 8)).toBeVisible();
   await expect(row(page)).toHaveCount(0);
 });

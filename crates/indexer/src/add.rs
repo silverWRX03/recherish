@@ -1,23 +1,25 @@
-//! Adding what was found: each file is copied into the box untouched (Decided #10), given an id from
-//! its content (so the same file twice is added once, G6), dated, and given small copies for the
-//! table. A home movie's small copies are of a still from it.
+//! Adding what was found: each file is read where it lies (Decided #62), given an id from its content (so
+//! the same file twice is added once, G6), dated, and given small copies for the table. A home movie's
+//! small copies are of a still from it. Only if that is wanted is it copied into the box as well,
+//! untouched (Decided #10).
 
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::fs::File;
-use std::io::{self, BufReader};
+use std::io::{self, BufReader, Write};
 use std::num::NonZero;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use boxes::{A_WHILE, is_held, patiently_for};
+use boxes::{A_WHILE, Lies, Piece, is_held, open_source, patiently_for};
 use serde::Serialize;
 
 use crate::claims::{Claims, Turn};
 use crate::copy::{
-    NotCopied, Part, Wait, asset_id, copy, fingerprint, sizes_in, sweep, takes_files, write_whole,
+    NotCopied, Part, Wait, asset_id, copy, fingerprint, read_whole, sizes_in, sweep, takes_files,
+    write_whole,
 };
 use crate::dates::{Clock, DateSource, Taken, camera_moment, said_moment, when};
 use crate::gate::Gate;
@@ -26,9 +28,9 @@ use crate::look::{Found, Incoming, LivePair, Pc, Stop, live_pair};
 use crate::movie::{MovieRecord, read_movie};
 use crate::not_opened::{NotOpened, Why, folder_of};
 use crate::notes::Note;
-use crate::pictures::{Open, Picture, open};
+use crate::pictures::{Open, Picture, Sizes, open, open_read};
 use crate::room::Disk;
-use crate::source::open_source;
+use crate::source::Source;
 use crate::tells::{is_scan, is_screenshot};
 use crate::turns::Turns;
 
@@ -36,6 +38,8 @@ use crate::turns::Turns;
 pub(crate) const MEMORY: u64 = 1 << 30;
 /// What a movie's still is taken to need.
 const STILL_NEEDS: u64 = 64 * 1024 * 1024;
+/// A photo up to this size is read once, into memory. Few are larger, and those are read again to be opened.
+const HELD: u64 = 64 * 1024 * 1024;
 
 /// Where one box's files go.
 #[derive(Clone, Debug)]
@@ -186,6 +190,13 @@ pub struct ImportResult {
     /// Each file opened and turned away, and why. (Those `look` sorted out by name aren't here.)
     #[serde(skip)]
     pub turned_away: Vec<TurnedAway>,
+    /// Where each of them lies, and each of the duplicates, for `Library::remember`. It goes nowhere else: a path is
+    /// private. Those that were copied in from a folder that is cleared away aren't here.
+    #[serde(skip)]
+    pub lies: Vec<Lies>,
+    /// The duplicates in such a folder. If one of them can't be had anywhere else, it has to be copied in as well.
+    #[serde(skip)]
+    pub passing: Vec<Lies>,
 }
 
 /// One file dealt with. They come from several threads, in the order they are finished.
@@ -198,10 +209,10 @@ pub struct Progress<'a> {
 
 #[derive(Clone, Copy, Debug)]
 pub enum Step<'a> {
-    /// It is in the box, and its small copies are in the cache.
+    /// It can be used, and its small copies are in the cache.
     Added {
         asset: &'a Asset,
-        /// The app shows its working copy (`working_name`), not the original.
+        /// The app will show a working copy (`working_name`), not the original. It is made when it is wanted.
         working_copy: bool,
     },
     Duplicate(&'a Path),
@@ -215,8 +226,13 @@ pub enum Step<'a> {
 /// Everything adding needs to know. [`Adding::new`] gives what the app uses.
 pub struct Adding<'a> {
     pub places: &'a Places,
-    /// The `contentHash` of everything in the box already.
+    /// The `contentHash` of everything that was added already.
     pub known: &'a HashSet<String>,
+    /// How large those are that aren't in the box itself. Only to save work: others of that size may be the same.
+    pub known_sizes: HashSet<u64>,
+    /// Copy everything into the box too, whole: for what is on a stick, or for who wants it so. Otherwise only what
+    /// would be gone before long is written there.
+    pub copy_in: bool,
     pub helper: &'a dyn Helper,
     pub disk: &'a dyn Disk,
     pub clock: Clock,
@@ -233,11 +249,28 @@ pub struct Adding<'a> {
 struct Added {
     asset: Asset,
     working_copy: bool,
+    lies: Lies,
+}
+
+/// A file that was read to its end, and isn't there already.
+struct Held {
+    lies: Lies,
+    /// A copy of it under a passing name: on its way into the box, or only for as long as it is looked at.
+    part: Option<Part>,
+    /// All of it, if it isn't large.
+    bytes: Option<Vec<u8>>,
+}
+
+impl Held {
+    /// A file with all of it in.
+    fn path<'h>(&'h self, file: &'h Incoming) -> &'h Path {
+        self.part.as_ref().map_or(&file.path, Part::path)
+    }
 }
 
 /// Why a file isn't added.
 enum NotAdded {
-    Duplicate,
+    Duplicate(Lies),
     Away(Why),
     LiveMovie(LivePair),
     ThrownAway,
@@ -266,6 +299,8 @@ struct Run<'a> {
     claims: Claims,
     gate: Gate,
     turns: Turns,
+    /// Something is written in each of these.
+    folders: Vec<&'a PathBuf>,
     tally: Mutex<Tally>,
 }
 
@@ -275,6 +310,8 @@ struct Tally {
     duplicates: usize,
     assets: Vec<(usize, Asset)>,
     away: Vec<(usize, TurnedAway)>,
+    lies: Vec<(usize, Lies)>,
+    passing: Vec<(usize, Lies)>,
     live: Vec<(usize, LivePair)>,
     failed: Option<Ended>,
 }
@@ -289,17 +326,23 @@ impl Run<'_> {
     }
 }
 
+/// How many files the app works on at once. One core is left for the table, so prints can be moved while more land.
+pub(crate) fn at_once() -> usize {
+    let cores = std::thread::available_parallelism().map_or(4, NonZero::get);
+    cores.saturating_sub(1).max(1)
+}
+
 impl<'a> Adding<'a> {
     pub fn new(places: &'a Places, known: &'a HashSet<String>) -> Self {
-        let cores = std::thread::available_parallelism().map_or(4, NonZero::get);
         Adding {
             places,
             known,
+            known_sizes: HashSet::new(),
+            copy_in: false,
             helper: &NoHelper,
             disk: &Pc,
             clock: Clock::here(),
-            // One is left for the table, so prints can be moved while more land.
-            threads: cores.saturating_sub(1).max(1),
+            threads: at_once(),
             patience: A_WHILE,
             memory: MEMORY,
             leave_out_live_movies: false,
@@ -320,17 +363,17 @@ impl<'a> Adding<'a> {
             stop,
             claims: Claims::new(
                 self.known,
-                sizes_in(&self.places.originals),
+                &sizes_in(&self.places.originals) | &self.known_sizes,
                 files.iter().map(|f| f.bytes),
             ),
             gate: Gate::new(self.memory),
             turns: Turns::new(files.iter().map(|f| f.kind), threads),
+            folders: self.written_to(files),
             tally: Mutex::default(),
         };
-        let folders = [&self.places.originals, &self.places.cache];
-        match folders.iter().try_for_each(std::fs::create_dir_all) {
+        match run.folders.iter().try_for_each(std::fs::create_dir_all) {
             Ok(()) => {
-                folders.into_iter().for_each(|f| sweep(f));
+                run.folders.iter().for_each(|f| sweep(f));
                 std::thread::scope(|s| {
                     for _ in 0..run.turns.threads {
                         s.spawn(|| self.work(files, &run, tell));
@@ -347,6 +390,8 @@ impl<'a> Adding<'a> {
         tally.assets.sort_by_key(|(place, _)| *place);
         tally.away.sort_by_key(|(place, _)| *place);
         tally.live.sort_by_key(|(place, _)| *place);
+        tally.lies.sort_by_key(|(place, _)| *place);
+        tally.passing.sort_by_key(|(place, _)| *place);
         let mut folders = HashMap::new();
         let came = tally.assets.iter().map(|(place, asset)| {
             let file = &files[*place];
@@ -373,7 +418,22 @@ impl<'a> Adding<'a> {
             assets: tally.assets.into_iter().map(|(_, a)| a).collect(),
             live: tally.live.into_iter().map(|(_, l)| l).collect(),
             turned_away: tally.away.into_iter().map(|(_, a)| a).collect(),
+            lies: tally.lies.into_iter().map(|(_, l)| l).collect(),
+            passing: tally.passing.into_iter().map(|(_, l)| l).collect(),
         }
+    }
+
+    /// Whether a file is copied into the box as well.
+    fn copies_in(&self, file: &Incoming) -> bool {
+        self.copy_in || file.passing
+    }
+
+    /// The folders something is written in.
+    fn written_to(&self, files: &[Incoming]) -> Vec<&'a PathBuf> {
+        let Places { originals, cache } = self.places;
+        let any = self.copy_in || files.iter().any(|f| f.passing);
+        let originals = any.then_some(originals);
+        originals.into_iter().chain([cache]).collect()
     }
 
     /// Takes the files one after another, as [`Turns`] deals them out, until none are left.
@@ -415,8 +475,14 @@ impl<'a> Adding<'a> {
                 Ok(Added {
                     asset,
                     working_copy,
+                    lies,
                 }) => {
-                    let done = count(&|t| t.assets.push((place, asset.clone())));
+                    let done = count(&|t| {
+                        t.assets.push((place, asset.clone()));
+                        if !file.passing {
+                            t.lies.push((place, lies.clone()));
+                        }
+                    });
                     let asset = &asset;
                     say(
                         done,
@@ -426,8 +492,15 @@ impl<'a> Adding<'a> {
                         },
                     );
                 }
-                Err(NotAdded::Duplicate) => {
-                    let done = count(&|t| t.duplicates += 1);
+                Err(NotAdded::Duplicate(lies)) => {
+                    let done = count(&|t| {
+                        t.duplicates += 1;
+                        let lie = match file.passing {
+                            true => &mut t.passing,
+                            false => &mut t.lies,
+                        };
+                        lie.push((place, lies.clone()));
+                    });
                     say(done, Step::Duplicate(&file.path));
                 }
                 Err(NotAdded::Away(why)) => {
@@ -462,9 +535,11 @@ impl<'a> Adding<'a> {
             NotAdded::CantWrite(e) if is_held(&e) || e.kind() == io::ErrorKind::NotFound => {
                 let stopped = || run.over();
                 let wait = self.wait(&stopped);
-                let folders = [&self.places.originals, &self.places.cache];
-                let others_can =
-                    !stopped() && folders.iter().all(|f| takes_files(f, self.disk, &wait));
+                let all_take = |folders: &[&PathBuf]| {
+                    let mut folders = folders.iter();
+                    folders.all(|f| takes_files(f, self.disk, &wait))
+                };
+                let others_can = !stopped() && all_take(&run.folders);
                 if stopped() {
                     NotAdded::Stopped
                 } else if others_can {
@@ -491,8 +566,8 @@ impl<'a> Adding<'a> {
         note: Option<Note>,
         run: &Run,
     ) -> Result<Added, NotAdded> {
-        let copied = self.copy_in(turn, file, run)?;
-        let open = open(copied.1.path(), &run.gate, self.helper)?;
+        let mut held = self.hold(turn, file, run)?;
+        let open = self.open(&mut held, file, run)?;
         let written = open.written.as_ref();
         let camera = written
             .and_then(|w| w.when.as_deref())
@@ -507,7 +582,7 @@ impl<'a> Adding<'a> {
             &self.clock,
         );
         let screenshot = is_screenshot(&file.name, open.size(), written);
-        self.finish(file, copied, open, taken, None, Some(screenshot), run)
+        self.finish(file, held, open, taken, None, Some(screenshot), run)
     }
 
     fn movie(
@@ -518,17 +593,17 @@ impl<'a> Adding<'a> {
         run: &Run,
     ) -> Result<Added, NotAdded> {
         let place = turn.place;
-        // One in a zip can only be read from its start, so it is copied in before it is asked.
-        let (record, copied) = if file.inside.is_some() {
-            let copied = self.copy_in(turn, file, run)?;
-            (self.record(copied.1.path(), file, place, run)?, copied)
+        // One in a zip can only be read from its start, so it is copied before it is asked.
+        let (record, held) = if file.inside.is_some() {
+            let held = self.hold(turn, file, run)?;
+            (self.record(held.path(file), file, place, run)?, held)
         } else {
             let record = self.record(&file.path, file, place, run)?;
-            (record, self.copy_in(turn, file, run)?)
+            (record, self.hold(turn, file, run)?)
         };
         // Then the proof: it opens, and shows a picture. That may take minutes, and a photo that needs a lot of room
         // must not have to wait for it, so it takes none until then.
-        let seen = match self.helper.movie(copied.1.path(), record.as_ref()) {
+        let seen = match self.helper.movie(held.path(file), record.as_ref()) {
             Ok(seen) => seen,
             Err(_) if run.over() => return Err(NotAdded::Stopped),
             Err(why) => return Err(why.into()),
@@ -550,7 +625,7 @@ impl<'a> Adding<'a> {
             note,
             &self.clock,
         );
-        self.finish(file, copied, open, taken, Some(seconds), None, run)
+        self.finish(file, held, open, taken, Some(seconds), None, run)
     }
 
     /// What a movie says about itself, if it is a kind that says so at the front door; and whether that
@@ -578,54 +653,139 @@ impl<'a> Adding<'a> {
         }
     }
 
-    /// Copies a file in under a passing name, unless the box has it already. It is read only once,
-    /// but for one that may well be there: that is looked at before it is copied, so dropping the
-    /// same folder again writes nothing.
-    fn copy_in(&self, turn: Turn, file: &Incoming, run: &Run) -> Result<(String, Part), NotAdded> {
+    /// Reads a file to its end, unless it was added already, and makes a copy of it if one is needed: for the box, or
+    /// because it lies in a zip or in pieces, and has to be looked at as one file.
+    fn hold(&self, turn: Turn, file: &Incoming, run: &Run) -> Result<Held, NotAdded> {
         let pieces = file.pieces();
         let over = || run.over();
-        let part = Part::in_folder(&self.places.originals);
-        let copied = || copy(&pieces, &part, self.disk, &over);
-        let (hash, is_new) = if turn.may_be_known() {
-            let hash = fingerprint(&pieces, &over)?;
-            let is_new = turn.claim(&hash);
-            if is_new && copied()? != hash {
-                // It is being written to at this moment.
-                return Err(Why::Unreadable.into());
-            }
-            (hash, is_new)
-        } else {
-            let hash = copied()?;
-            let is_new = turn.claim(&hash);
-            (hash, is_new)
+        // Asked before it is read: should it be changed meanwhile, it isn't taken for the same one later.
+        let lies = pieces.iter().map(Source::piece).collect::<Result<_, _>>();
+        let lies: Vec<Piece> = lies.map_err(|_| Why::Unreadable)?;
+        let long = match file.inside {
+            Some(_) => file.bytes,
+            None => lies.iter().map(|piece| piece.stamp.bytes).sum(),
         };
-        if !is_new {
-            return Err(NotAdded::Duplicate);
+        let lies = |hash: String, bytes| Lies {
+            hash,
+            bytes,
+            pieces: lies,
+        };
+        let copies_in = self.copies_in(file);
+        if file.kind == Kind::Photo && !copies_in && file.bytes <= HELD {
+            let (bytes, hash) = read_whole(&pieces, file.bytes, &over)?;
+            let is_new = turn.claim(&hash);
+            let lies = lies(hash, bytes.len() as u64);
+            return if is_new {
+                Ok(Held {
+                    lies,
+                    part: None,
+                    bytes: Some(bytes),
+                })
+            } else {
+                Err(NotAdded::Duplicate(lies))
+            };
         }
-        // It is opened next, here or by the helper, and may be held just now.
+        let folder = if copies_in {
+            Some(&self.places.originals)
+        } else {
+            let in_one = file.inside.is_none() && file.more.is_empty();
+            (!in_one).then_some(&self.places.cache)
+        };
+        let part = folder.map(|folder| Part::in_folder(folder));
+        let copied = |part| copy(&pieces, part, self.disk, &over);
+        // It is read only once, but for one that may well be there: that is looked at before it is copied, so adding
+        // the same folder again writes nothing.
+        let (hash, is_new) = match &part {
+            Some(part) if !turn.may_be_known() => {
+                let hash = copied(part)?;
+                let is_new = turn.claim(&hash);
+                (hash, is_new)
+            }
+            part => {
+                let hash = fingerprint(&pieces, &over)?;
+                let is_new = turn.claim(&hash);
+                if let Some(part) = part
+                    && is_new
+                    && copied(part)? != hash
+                {
+                    // It is being written to at this moment.
+                    return Err(Why::Unreadable.into());
+                }
+                (hash, is_new)
+            }
+        };
+        let lies = lies(hash, long);
+        if !is_new {
+            return Err(NotAdded::Duplicate(lies));
+        }
+        self.can_be_opened(part.as_ref(), run)?;
+        Ok(Held {
+            lies,
+            part,
+            bytes: None,
+        })
+    }
+
+    /// A copy is opened next, here or by the helper, and may be held just now.
+    fn can_be_opened(&self, part: Option<&Part>, run: &Run) -> Result<(), NotAdded> {
+        let Some(part) = part else {
+            return Ok(());
+        };
+        let over = || run.over();
         match patiently_for(self.patience, &over, || File::open(part.path())) {
-            Ok(_) => Ok((hash, part)),
+            Ok(_) => Ok(()),
             Err(_) if over() => Err(NotAdded::Stopped),
             Err(_) => Err(Why::Unreadable.into()),
         }
     }
 
-    /// Writes the small copies, and only then gives the original its name: a photo in the box is
-    /// always whole. `screenshot` is none for a movie, which isn't looked at.
+    /// Opens a photo from memory, or else from its file. One in a zip that only the helper can open is put in a file
+    /// for it.
+    fn open<'r>(
+        &self,
+        held: &mut Held,
+        file: &Incoming,
+        run: &'r Run,
+    ) -> Result<Open<'r>, NotAdded> {
+        if let Some(bytes) = held.bytes.take() {
+            if let Some(open) = open_read(&bytes, &run.gate)? {
+                return Ok(open);
+            }
+            if file.inside.is_some() {
+                let part = Part::in_folder(&self.places.cache);
+                let written = self.disk.create(part.path()).and_then(|mut new| {
+                    new.write_all(&bytes)?;
+                    new.finish(false)
+                });
+                written.map_err(NotAdded::CantWrite)?;
+                self.can_be_opened(Some(&part), run)?;
+                held.part = Some(part);
+            }
+        }
+        Ok(open(held.path(file), &run.gate, self.helper)?)
+    }
+
+    /// Writes the small copies, and only then gives a copy in the box its name: a photo there is always whole.
+    /// `screenshot` is none for a movie, which isn't looked at.
     #[allow(clippy::too_many_arguments)] // Each is something found out about the file.
     fn finish(
         &self,
         file: &Incoming,
-        (hash, part): (String, Part),
+        Held { lies, part, .. }: Held,
         open: Open,
         taken: Taken,
         duration_sec: Option<f64>,
         screenshot: Option<bool>,
         run: &Run,
     ) -> Result<Added, NotAdded> {
-        let id = asset_id(&hash);
+        let id = asset_id(&lies.hash);
         let working_copy = open.needs_working;
-        let copies = open.copies(&id, screenshot.is_some())?;
+        // There are few movies, and to get a still from one again takes long.
+        let sizes = match file.kind {
+            Kind::Photo => Sizes::Table,
+            Kind::Movie => Sizes::All,
+        };
+        let copies = open.copies(&id, sizes, screenshot.is_some())?;
         let stopped = || run.over();
         let wait = self.wait(&stopped);
         let mut made = Made(Vec::new());
@@ -635,8 +795,10 @@ impl<'a> Adding<'a> {
             made.0.push(path);
         }
         let name = format!("{id}.{}", file.ending);
-        part.keep(&self.places.originals.join(&name), &wait)
-            .map_err(NotAdded::CantWrite)?;
+        if let Some(part) = part.filter(|_| self.copies_in(file)) {
+            part.keep(&self.places.originals.join(&name), &wait)
+                .map_err(NotAdded::CantWrite)?;
+        }
         made.0.clear();
         Ok(Added {
             asset: Asset {
@@ -659,9 +821,10 @@ impl<'a> Adding<'a> {
                         mark: seen.mark,
                         screenshot,
                     }),
-                content_hash: hash,
+                content_hash: lies.hash.clone(),
             },
             working_copy,
+            lies,
         })
     }
 
@@ -679,38 +842,40 @@ impl<'a> Adding<'a> {
     }
 }
 
-/// Makes the small copies of a photo or movie in the box again, when they are gone (S2). `name` is
-/// its file in `originals`, and its small copies are named after it.
+/// Makes the small copies of a photo or movie again, when they are gone (S2), or the large one the first time it is
+/// wanted. `file` is where it is whole. `name` is its name in the box: its small copies are named after that.
 pub fn copies_again(
-    places: &Places,
+    file: &Path,
     name: &str,
+    cache: &Path,
+    sizes: Sizes,
     helper: &dyn Helper,
     disk: &dyn Disk,
 ) -> io::Result<()> {
     let cant = |why: Why| io::Error::other(format!("{name}: {why:?}"));
-    let path = places.originals.join(name);
-    let id = path.file_stem().unwrap_or_default().to_string_lossy();
-    let ending = path.extension().unwrap_or_default().to_string_lossy();
+    let (id, ending) = name.split_once('.').unwrap_or((name, ""));
     let gate = Gate::new(MEMORY);
-    let open = if is_movie(&ending) {
-        let seen = helper.movie(&path, None).map_err(cant)?;
-        Open::upright(seen.still, gate.enter(STILL_NEEDS))
+    let (open, sizes) = if is_movie(ending) {
+        let seen = helper.movie(file, None).map_err(cant)?;
+        let open = Open::upright(seen.still, gate.enter(STILL_NEEDS));
+        (open, Sizes::All)
     } else {
-        open(&path, &gate, helper)
+        (open(file, &gate, helper), sizes)
     };
-    let copies = open.and_then(|o| o.copies(&id, false)).map_err(cant)?;
-    std::fs::create_dir_all(&places.cache)?;
+    let copies = open.and_then(|o| o.copies(id, sizes, false));
+    let copies = copies.map_err(cant)?;
+    std::fs::create_dir_all(cache)?;
     let wait = Wait {
         long: A_WHILE,
         stopped: &|| false,
     };
     for (name, bytes) in &copies.files {
-        write_whole(bytes, &places.cache.join(name), disk, &wait)?;
+        write_whole(bytes, &cache.join(name), disk, &wait)?;
     }
     Ok(())
 }
 
-/// Small copies whose photo isn't in the box yet. Dropped before it is, they go too.
+/// Small copies of a photo that isn't added yet. Dropped before it is, they go too.
 struct Made(Vec<PathBuf>);
 
 impl Drop for Made {

@@ -8,7 +8,7 @@ import {
   smoothstep,
   TALL,
 } from '@recherish/engine';
-import type { ActPlan, Favorite } from '@recherish/themes';
+import { type ActPlan, type Favorite, stepAside } from '@recherish/themes';
 import { dipsOf } from './dips.ts';
 import { THROWN } from './landings.ts';
 import { laidLater } from './made/figure.ts';
@@ -83,16 +83,15 @@ export function buildRunners(stage: Stage): Drawn & { all: readonly Runner[] } {
   ): RunnerPlace => {
     const leg = runner && runner.leg >= 0 ? (legs[runner.leg] as Leg) : undefined;
     const fav = stage.fav(act);
-    const size = fav.runner.size * weight;
     const mine = runner?.act === i;
     const later = runner ? i > runner.act : i > 0;
     let s = mine && runner ? runner.s : later ? act.from : Math.min(act.to, course.length);
     let aside = 0;
-    if (later) aside = -(size * 0.62 + 130 * weight);
+    if (later) aside = stepAside(fav, plan.scale);
     else if (mine && leg?.takesOver && runner) {
       // It steps up to the line as it is handed over.
       const k = 1 - smoothstep(0, 0.5, runner.sinceOff);
-      aside = -(size * 0.62 + 130 * weight) * k;
+      aside = stepAside(fav, plan.scale) * k;
     }
     const done = mine && runner ? runner.s >= course.length - 1 : false;
     const final = i === plan.acts.length - 1;

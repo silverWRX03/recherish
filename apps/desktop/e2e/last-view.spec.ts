@@ -12,7 +12,7 @@ import { fillPlayer, openFile, toFile } from '@recherish/keepsake/file';
 import { type Asset, createProject } from '@recherish/schema';
 import { layoutKeepsake, themeFor } from '@recherish/themes';
 import { build } from 'vite';
-import { seek } from './helpers.ts';
+import { chooseTheme, seek } from './helpers.ts';
 
 // As on a large screen, where the table shows another size of a photo than the last view does.
 test.use({ viewport: { width: 1920, height: 1080 } });
@@ -110,9 +110,7 @@ async function openBox(app: Page, name: string, from: string) {
   await app.goto('/?standins=40');
   await expect(app.locator('.print--photo')).toHaveCount(40, { timeout: 90_000 });
   await expect(app.getByText('Adding photos…')).toBeHidden();
-  await app.getByRole('button', { name: 'Settings' }).click();
-  await app.getByRole('menuitemradio', { name, exact: true }).click();
-  await app.keyboard.press('Escape');
+  await chooseTheme(app, name);
   await app.getByRole('button', { name: 'Boxes', exact: true }).click();
   // As in the app on the PC: a small copy has an address at once, and its picture comes later.
   await app.evaluate((from) => {

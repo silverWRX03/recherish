@@ -6,8 +6,8 @@ themes get no special treatment, so themes people add are first-class.
 ```
 themes/<theme-id>/
   theme.json     the look: world, layout, prints, titles, opening, motion, license
-  line.json      optional: the line it draws the keepsake with when no favorite is chosen
-  look.webp      the tiny picture beside its name in the app, 168 x 102 dots. It is a moment of a real story in this look:
+  line.json      optional: the line it draws the keepsake with when no favorite is chosen, or beside one (see below)
+  look.webp      its picture on the page it is picked from, 480 x 291 dots. It is a moment of a real story in this look:
                  `scripts/look-pictures.ts` takes them all again; run it when a look has changed
 ```
 
@@ -56,7 +56,22 @@ These came after the first looks. A theme can leave them out, and then looks exa
 
 `line.json` is a sheet in the favorites' format (`favorites/README.md`), so a look with one plays as a line
 that writes their name (Decided #24). Its `theme.json` layout is still used when the photos themselves spell
-the name. Celebration, Party, Golden Hour and Postcards have one; a favorite, when chosen, takes its place.
+the name. A favorite, when chosen, takes its place: for the whole story, or only in the parts of the life that have one.
+The parts without one are the theme's (Decided #61): its ground, its line, its lettering, its opening and its ending.
+Where a name has fewer letters than there are places in the story, a wide letter is drawn by two of them: half an m in
+chalk, half in streamer. Only a very short name ("Jo" with five places) can't show them all. Then an open part between
+two others goes first, and what was chosen stays.
+
+All six have a `line.json`. Celebration, Party, Golden Hour and Postcards are always played with theirs. The Family
+Table's and Remembrance's are only for the parts without a favorite where another part has one. With none at all these
+two are laid out by their `theme.json`, as they always were. So both have to look like the same place twice:
+
+- `family-table/line.json`: kitchen string on the worn wood, and the titles on cards.
+- `remembrance/line.json`: the album's paper with the window's light on it, a line of brown ink, pale corners and pressed
+  flowers. Nothing in it jumps, falls or jokes.
+
+A line of a look's own is never made of clay, watercolor or the real thing: it is made of something already. What they
+love beside it can be. Where a theme ends in the evening, the evening comes over all of it.
 
 The built-in looks, all six of the starter set (TH3 in `docs/decisions/README.md`), in the order the gear
 menu has them:

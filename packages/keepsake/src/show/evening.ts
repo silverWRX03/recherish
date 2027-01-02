@@ -2,7 +2,7 @@
  * The light going down over the pull-back, for a ground that has no evening colors of its own: a plain
  * shade over it, below the line, the words and the photos.
  */
-import { contrast, type Favorite } from '@recherish/themes';
+import { contrast, type Favorite, ofALook } from '@recherish/themes';
 import { big, show, style } from './draw.ts';
 import { fromHsl, hsl } from './shade.ts';
 import { extentOf, type SceneBuild, type Stage } from './stage.ts';
@@ -72,9 +72,13 @@ function under(color: string, night: string, deep: number): string {
     .join('')}`;
 }
 
-/** Whether anything in it is of clay or watercolor. */
-export const staysDay = ({ madeOf }: Stage['plan']): boolean =>
-  Object.values(madeOf ?? {}).some((made) => made !== 'real');
+/**
+ * Whether it stays day to the end: where anything in it is of clay or watercolor. But where a part of the life is the
+ * look's own, its evening comes over all of it, or a field would lie in the sun in the middle of the night.
+ */
+export const staysDay = ({ madeOf, favorites }: Stage['plan']): boolean =>
+  Object.values(madeOf ?? {}).some((made) => made !== 'real') &&
+  !favorites.some((f) => ofALook(f.id));
 
 /** Whether the ground under this act turns dark at the end, and by a shade rather than colors of its own. */
 export function shaded(

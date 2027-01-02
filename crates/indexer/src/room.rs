@@ -1,24 +1,25 @@
-//! Is there room for it all? Asked before anything is copied (V6).
+//! Is there room for it all? Asked before anything is added (V6).
 
 use std::fs::{File, OpenOptions};
 use std::io::{self, Write};
 use std::os::windows::fs::OpenOptionsExt;
 use std::path::Path;
 
+use boxes::SPARE;
 use windows_sys::Win32::Storage::FileSystem::FILE_SHARE_READ;
 
-use crate::add::Places;
+use crate::add::{Places, at_once};
 use crate::kinds::{Kind, is_movie};
 use crate::look::{Found, Pc};
 use crate::windows::drive_room;
 
 const GB: u64 = 1024 * 1024 * 1024;
-/// Always left free on each drive, so that Windows and everything else stay well.
-const SPARE: u64 = 2 * GB;
 /// More than this is said out loud first.
 const BIG: u64 = 5 * GB;
-/// The three small copies of one photo, taken generously.
+/// All three small copies of a movie's still, taken generously.
 const SMALL_COPIES: u64 = 600 * 1024;
+/// The two that the table needs of every photo, and one of them once more in the box.
+const TABLE_COPIES: u64 = 150 * 1024;
 /// The part of a movie that plays, where it needs a working copy.
 const MOVIE_COPY: u64 = 25 * 1024 * 1024;
 
@@ -88,9 +89,15 @@ pub enum Room {
 }
 
 /// Adds up what adding all this would take, on the box's drive and the cache's, and compares it with
-/// what is free. It counts every file, even one that turns out to be in the box already: that is only
-/// known once it has been read. Fails only if a drive can't be asked.
-pub fn check_room(found: &Found, places: &Places, disk: &dyn Disk) -> io::Result<Room> {
+/// what is free. With `copy_in` everything is copied into the box too; otherwise only what would be gone before long is.
+/// It counts every file, even one that turns out to be in the box already: that is only known once it has been read.
+/// Fails only if a drive can't be asked.
+pub fn check_room(
+    found: &Found,
+    places: &Places,
+    copy_in: bool,
+    disk: &dyn Disk,
+) -> io::Result<Room> {
     let box_drive = disk.room(&places.originals)?;
     let cache_drive = disk.room(&places.cache)?;
     let fits = |need: Need| {
@@ -101,8 +108,8 @@ pub fn check_room(found: &Found, places: &Places, disk: &dyn Disk) -> io::Result
             has(&box_drive, need.originals) && has(&cache_drive, need.cache)
         }
     };
-    let all = Need::of(found, |_| true);
-    let photos = Need::of(found, |kind| kind == Kind::Photo);
+    let all = Need::of(found, copy_in, &|_| true);
+    let photos = Need::of(found, copy_in, &|kind| kind == Kind::Photo);
     let bytes = all.all();
     Ok(if bytes == 0 {
         Room::Fits { bytes }
@@ -139,13 +146,26 @@ struct Need {
 }
 
 impl Need {
-    fn of(found: &Found, wanted: impl Fn(Kind) -> bool) -> Self {
+    /// Of what isn't copied in, a movie in a zip or in pieces is put together for as long as it is looked at.
+    fn of(found: &Found, copy_in: bool, wanted: &dyn Fn(Kind) -> bool) -> Self {
         let mut need = Need::default();
+        let mut together = Vec::new();
         for f in found.files.iter().filter(|f| wanted(f.kind)) {
-            need.originals = need.originals.saturating_add(f.bytes);
-            let copies = SMALL_COPIES.saturating_add(working_copy(f.ending, f.bytes));
+            let mut copies = match f.kind {
+                Kind::Photo => TABLE_COPIES,
+                Kind::Movie => SMALL_COPIES,
+            };
+            if copy_in || f.passing {
+                need.originals = need.originals.saturating_add(f.bytes);
+                copies = copies.saturating_add(working_copy(f.ending, f.bytes));
+            } else if f.kind == Kind::Movie && (f.inside.is_some() || !f.more.is_empty()) {
+                together.push(f.bytes);
+            }
             need.cache = need.cache.saturating_add(copies);
         }
+        together.sort_unstable_by(|a, b| b.cmp(a));
+        let together = together.into_iter().take(at_once());
+        need.cache = together.fold(need.cache, u64::saturating_add);
         need
     }
 

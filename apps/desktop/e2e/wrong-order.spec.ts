@@ -1,6 +1,6 @@
 /** Things done in the wrong order, or half done: nothing is lost by it, and nothing jumps. */
 import { expect, type Page, test } from '@playwright/test';
-import { gear, openStandInBox, SAYS, settle, visiblePoint, whenSaved } from './helpers.ts';
+import { gear, openLid, openStandInBox, SAYS, settle, visiblePoint, whenSaved } from './helpers.ts';
 
 interface Saved {
   nodes: { id: string; kind: string; groupId?: string; back?: { note?: string } }[];
@@ -77,7 +77,7 @@ test('the right button brings up nothing on the table, and helps where they writ
   for (const place of ['.print--photo', '.table', '.box-name', '.pills']) {
     expect(await nothing(place), place).toBe(true);
   }
-  await page.locator('.box-name').click();
+  await openLid(page);
   expect(await nothing('#lid-who')).toBe(false);
 });
 

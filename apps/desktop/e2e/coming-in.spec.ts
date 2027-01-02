@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, type Page, type TestInfo, test } from '@playwright/test';
 import { madeUpPhotos } from '../e2e-app/photos.ts';
-import { BANNED, bringMovie, openStandInBox, surfaceText } from './helpers.ts';
+import { BANNED, bringMovie, openLid, openStandInBox, surfaceText } from './helpers.ts';
 import { askedFor, onMadeUpPC, putAway } from './pc.ts';
 
 const line = (page: Page) => page.locator('.gentle');
@@ -277,8 +277,8 @@ test('what they changed waits for a drive that is away', async ({ page }) => {
   await emma(page).click();
   await expect(page.locator('.table')).toBeVisible();
   await putAway(page, { [EMMA]: { drive: 'E' } });
-  await emma(page).click();
-  await page.getByRole('textbox').first().fill('Emma Rose');
+  const lid = await openLid(page);
+  await lid.getByRole('textbox').first().fill('Emma Rose');
   await page.keyboard.press('Enter');
   const said = page.getByText('This box can’t be reached. Your last change waits.');
   await expect(said).toBeVisible({ timeout: 15_000 });

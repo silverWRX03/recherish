@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, type Page } from '@playwright/test';
 import { SAYS, visiblePoint } from '../e2e/helpers.ts';
-import { added, emptyBox, files, openBox, prints, read, test } from './app.ts';
+import { added, copiedIn, emptyBox, files, openBox, prints, read, test } from './app.ts';
 import { film } from './films.ts';
 
 test.describe.configure({ timeout: 420_000 });
@@ -100,6 +100,7 @@ test('an old movie has its strip, and plays the scene that is chosen there', asy
 
   // The movie itself is as it came, and nothing is left half made.
   const [asset] = read(box).assets;
+  await copiedIn(pc, 1);
   expect(readFileSync(join(box, asset?.path ?? '')).equals(made.buffer)).toBe(true);
   await expect.poll(() => cache().filter((f) => /\.(tmp|part)/.test(f))).toEqual([]);
 

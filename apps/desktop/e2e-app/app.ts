@@ -1,5 +1,6 @@
 /** Starts the built app where nobody sees it, and hands the test its page. */
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import {
   closeSync,
   cpSync,
@@ -25,7 +26,7 @@ import {
   type Page,
   type TestInfo,
 } from '@playwright/test';
-import { visiblePoint } from '../e2e/helpers.ts';
+import { gear, visiblePoint } from '../e2e/helpers.ts';
 import { type MadeUpFile, madeUpPhotos } from './photos.ts';
 
 /** A made-up family's PC: its own place for everything the app keeps. */
@@ -74,6 +75,9 @@ export const EXE = process.env.RECHERISH_EXE ?? built.find((path) => existsSync(
 export const FOLDER = process.env.RECHERISH_FOLDER ?? dirname(EXE);
 /** Is it there? Such a name can be started, but not opened: `existsSync` says no. */
 const isThere = () => lstatSync(EXE, { throwIfNoEntry: false }) !== undefined;
+
+/** A folder for `puts` that Windows clears away by itself before long. */
+export const PASSING = 'Temp';
 
 export const test = base.extend<{ pc: HomePC }>({
   // biome-ignore lint/correctness/noEmptyPattern: Playwright reads what a fixture needs from here.
@@ -195,6 +199,8 @@ export const test = base.extend<{ pc: HomePC }>({
           ...process.env,
           RECHERISH_TEST_EDGE: join(kept, 'window'),
           RECHERISH_TEST_HOME: home,
+          // All of a test's own folders are in one that is: only this one is to be taken for it.
+          RECHERISH_TEST_CLEARED: join(kept, 'pictures', PASSING),
           RECHERISH_TEST_PICKS: answer,
           ...(heard ? { RECHERISH_TEST_MICROPHONE: heard } : {}),
           [inSight ? 'RECHERISH_TEST_WINDOW_IN_SIGHT' : 'RECHERISH_TEST_WINDOW']: String(port),
@@ -393,6 +399,45 @@ export const read = (folder: string) =>
 /** What is in a folder; nothing when there is no such folder. */
 export const files = (...path: string[]) =>
   existsSync(join(...path)) ? readdirSync(join(...path)) : [];
+
+/** Where a box keeps what is whole in it. */
+export const originals = (pc: HomePC, name = 'Emma') =>
+  join(pc.home, 'Recherish', name, 'media', 'originals');
+
+/** Without the one that is just being copied: its name begins with a dot until all of it is there. */
+const inBox = (pc: HomePC, name: string) =>
+  files(originals(pc, name)).filter((file) => !file.startsWith('.'));
+
+/** The photos, movies and sounds that are whole in a box itself. Each is what its name says, to the last dot. */
+export function whole(pc: HomePC, name = 'Emma'): string[] {
+  const there = inBox(pc, name);
+  for (const file of there.filter((f) => /^a[0-9a-f]{20}\./.test(f))) {
+    const now = createHash('sha256').update(readFileSync(join(originals(pc, name), file)));
+    expect(now.digest('hex').slice(0, 20), file).toBe(file.slice(1, 21));
+  }
+  return there.sort();
+}
+
+/**
+ * Waits until so many photos and movies are in the box itself: those its story shows come in by themselves, once nobody
+ * has changed anything for a few seconds. Gives their files' names.
+ */
+export async function copiedIn(pc: HomePC, many: number, name = 'Emma'): Promise<string[]> {
+  await expect.poll(() => inBox(pc, name).length, { timeout: 60_000 }).toBe(many);
+  return whole(pc, name);
+}
+
+/** Turns “Copy every photo in” on, as whoever wants the whole of everything in the box does. */
+export async function copiesAll(page: Page): Promise<void> {
+  await gear(page).click();
+  await page.getByRole('button', { name: 'Advanced' }).click();
+  const all = page.getByRole('menuitemcheckbox', { name: /^copy/i });
+  await expect(all).toHaveAttribute('aria-checked', 'false');
+  // Not where “Advanced” was pressed a moment ago: there it would be the second half of a double-click.
+  await all.click({ position: { x: 24, y: 12 } });
+  await expect(all).toHaveAttribute('aria-checked', 'true');
+  await page.keyboard.press('Escape');
+}
 
 /** Lifts the lid off a box on the shelf. */
 export async function openBox(page: Page, name: string): Promise<void> {

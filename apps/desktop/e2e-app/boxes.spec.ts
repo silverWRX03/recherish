@@ -13,13 +13,24 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import { expect, type Page } from '@playwright/test';
-import { BANNED, surfaceText, visiblePoint } from '../e2e/helpers.ts';
-import { drawn, files, newBox, openBox, read, renames, test, writeOnABack } from './app.ts';
+import { BANNED, openLid, surfaceText, visiblePoint } from '../e2e/helpers.ts';
+import {
+  copiedIn,
+  drawn,
+  files,
+  newBox,
+  openBox,
+  read,
+  renames,
+  test,
+  writeOnABack,
+} from './app.ts';
 import { madeUpMovie } from './photos.ts';
 
 test('a box is a folder with everything in it, saved before the window closes', async ({ pc }) => {
   const page = await pc.open();
   await newBox(page, pc, 'Emma', 6);
+  await copiedIn(pc, 6);
   await writeOnABack(page, 'The lake, that first summer.');
   // Closed at once: the last words must be there all the same.
   await pc.close();
@@ -131,7 +142,7 @@ test('small copies that are gone are made again, for photos and movies', async (
   const { projectId } = read(join(pc.home, 'Recherish', 'Emma'));
   const cache = join(pc.home, 'cache', projectId);
   const copies = () => files(cache).filter((f) => f.endsWith('.jpg')).length;
-  expect(copies()).toBe(15);
+  await expect.poll(copies, { timeout: 30_000 }).toBe(15);
   await pc.close();
   rmSync(cache, { recursive: true });
 
@@ -192,8 +203,8 @@ test('the page gets files from the boxes and from nowhere else', async ({ pc }) 
 test('a box thrown away goes to the bin, whole', async ({ pc }) => {
   const page = await pc.open();
   await newBox(page, pc, 'Emma', 2);
-  await page.getByRole('button', { name: 'For Emma' }).click();
-  await page.getByRole('button', { name: 'Throw away' }).click();
+  await copiedIn(pc, 2);
+  await (await openLid(page)).getByRole('button', { name: 'Throw away' }).click();
   await expect(page.getByText('It goes to the Recycle Bin. Your own files stay.')).toBeVisible();
   await page.getByRole('button', { name: 'Throw away' }).click();
   await expect(page.getByRole('heading', { name: 'Your boxes' })).toBeVisible();
@@ -201,6 +212,7 @@ test('a box thrown away goes to the bin, whole', async ({ pc }) => {
   expect(files(pc.home, 'Recherish')).toEqual([]);
   expect(files(pc.home, 'cache')).toEqual([]);
   expect(read(join(pc.home, 'bin', 'Emma')).assets).toHaveLength(2);
+  expect(files(pc.home, 'bin', 'Emma', 'media', 'originals')).toHaveLength(2);
 });
 
 test('when the bin can’t take a box, it asks again before it is gone for good', async ({ pc }) => {
@@ -208,8 +220,7 @@ test('when the bin can’t take a box, it asks again before it is gone for good'
   await newBox(page, pc, 'Emma', 1);
   // A file where the bin should be: it can take nothing.
   writeFileSync(join(pc.home, 'bin'), '');
-  await page.getByRole('button', { name: 'For Emma' }).click();
-  await page.getByRole('button', { name: 'Throw away' }).click();
+  await (await openLid(page)).getByRole('button', { name: 'Throw away' }).click();
   await page.getByRole('button', { name: 'Throw away' }).click();
   await expect(page.getByText('Throw this box away for good?')).toBeVisible();
   expect(files(pc.home, 'Recherish')).toEqual(['Emma']);
@@ -260,6 +271,7 @@ test('where the boxes are kept can be shown, and a box is brought by its folder'
   // One made on another PC, as it came on a stick.
   let page = await pc.open();
   await newBox(page, pc, 'Emma', 2);
+  await copiedIn(pc, 2);
   await pc.close();
   const stick = join(pc.home, 'Stick', 'Emma');
   cpSync(join(pc.home, 'Recherish', 'Emma'), stick, { recursive: true });

@@ -392,6 +392,8 @@ test('its parts stand along the top while it is paused, and one of them is gone 
   const second = (await page.evaluate(() => window.__recherishWatch?.chapterTimes[1])) as number;
   await names.nth(1).click();
   await expect(watch(page)).toHaveAttribute('data-t', second.toFixed(3));
+  // At its card already, before its first photo.
+  await expect(names.nth(1)).toHaveAttribute('aria-current', 'true');
   await page.waitForTimeout(500);
   await button(page, 'Next').click();
   const first = all.find((p) => p.t > second) as { t: number };

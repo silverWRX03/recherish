@@ -65,8 +65,12 @@ fn days(result: &ImportResult) -> BTreeMap<&str, (DateSource, &str)> {
         .collect()
 }
 
-/// Nothing in the box but whole photos and movies.
+/// Nothing in the box but whole photos and movies, and nothing at all when they stay in the zip.
 fn kept_whole(places: &Places, files: &[&Vec<u8>]) {
+    if !copies_in() {
+        assert!(!places.originals.exists());
+        return;
+    }
     let mut kept: Vec<Vec<u8>> = fs::read_dir(&places.originals)
         .unwrap()
         .map(|e| fs::read(e.unwrap().path()).unwrap())
@@ -396,4 +400,14 @@ fn a_box_in_a_zip_is_read_by_many_at_once() {
     let want: Vec<_> = (0..60).map(|n| format!("{n:03}.jpg")).collect();
     assert_eq!(got, want);
     kept_whole(&places, &photos.iter().collect::<Vec<_>>());
+}
+
+#[test]
+fn all_of_it_when_they_are_copied_in() {
+    copying_in(&[
+        a_google_photos_download_in_two_parts,
+        an_icloud_download_with_what_a_mac_puts_in,
+        a_zip_that_lies_or_is_locked_costs_only_what_is_in_it,
+        a_box_in_a_zip_is_read_by_many_at_once,
+    ]);
 }

@@ -112,6 +112,7 @@ export function useAdding(
         onCount: (done: number, total: number) => setCount({ done, total }),
         ask,
         stop: stop.signal,
+        copyIn: useApp.getState().copyAll,
       };
       const lots: ImportResult[] = [];
       let broke: string | null = null;
@@ -129,6 +130,7 @@ export function useAdding(
         try {
           const result = await lot.run(box, known, how);
           lots.push(result);
+          if (result.again?.length) media.foundAgain(result.again);
           if (result.came.length) onArrived(result.came);
         } catch (err) {
           fault('add', err);
@@ -149,7 +151,7 @@ export function useAdding(
       if (said) setProblem(said, !broke && all.ended === 'finished' ? all.notOpened : []);
       else if (WAITS.includes(useApp.getState().problem)) setProblem(null);
     },
-    [onArrived, setProblem],
+    [onArrived, setProblem, media],
   );
 
   /**

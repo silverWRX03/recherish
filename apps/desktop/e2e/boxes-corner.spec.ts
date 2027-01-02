@@ -3,7 +3,7 @@
  * somebody whose box won't open. With a PC that is only made up; the real chooser is tried in e2e-app.
  */
 import { expect, type Page, test } from '@playwright/test';
-import { BANNED, surfaceText } from './helpers.ts';
+import { BANNED, boxName, surfaceText } from './helpers.ts';
 import { askedFor, onMadeUpPC } from './pc.ts';
 
 const JONAS = '6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a42';
@@ -17,7 +17,7 @@ test('“Bring box” opens the chooser, and the box that is chosen', async ({ p
   await onMadeUpPC(page, { other: { choose: 7, bring_in: [JONAS] } });
   await page.goto('/');
   await button(page, 'Bring box').click();
-  await expect(page.locator('.box-name-title')).toHaveText('For Jonas');
+  await expect(boxName(page)).toHaveText('For Jonas');
   expect((await since(page, 'choose')).slice(0, 3)).toEqual(['choose', 'bring_in', 'open_box']);
 });
 

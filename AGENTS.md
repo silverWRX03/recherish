@@ -14,8 +14,10 @@ find inside the drawings. So is `docs/phases/phase-little-details.md` (approved 
 showing how it was made by hand. Both parts approved on 2026-12-31 (Decided #59) are built too: `docs/phases/phase-look-over.md`
 (back, pause and next while watching, leaving a photo out right there, a video down to its one moment) and
 `docs/phases/phase-authentic.md` (every instrument, ball, racket and tool looks like the real thing; the facts are in `docs/real-thing/`).
-Of the first only step 4, a frame that starts on a likely good moment, is open: it waits for home movies from the owner. What is left
-of the first release waits for the owner.
+Of the first only step 4, a frame that starts on a likely good moment, is open: it waits for home movies from the owner.
+Approved on 2027-01-01 and built: `docs/phases/phase-reason-theme-activities.md` (one page with reason, theme and activities by stage of life,
+Decided #61; its step 4 gets a sample first) and `docs/phases/phase-photos-stay.md` (a box copies only what its keepsake shows, Decided #62).
+What is left of the first release waits for the owner.
 
 Phase 3, music and voices (`docs/phases/phase-3.md`, Decided #33, #35, #41, #42 and #49), is built: photos come on the
 beat of any song, which the app finds by itself. Nobody has listened to our 14 songs yet (`docs/music.md`). The three looks
@@ -45,8 +47,8 @@ Technical controls live only in **Settings → Advanced** (the "trapdoor") and t
 Recherish v1 is a Windows 10/11 desktop app. **There is no phone app, mobile PWA, or phone-to-PC sync.**
 Do not add one, plan one, or design features around one, even if older notes mention it. Recherish works
 from folders of photos, videos and music already on the PC (and the `.zip` files Google Photos and
-iCloud hand out), and copies what it imports into the project folder. It never signs in to Google or
-Apple in v1.
+iCloud hand out). Photos stay in their own folders, and the project folder gets a copy of those its keepsake
+shows (Decided #62). It never signs in to Google or Apple in v1.
 
 ## The feel — as important as any architecture rule
 

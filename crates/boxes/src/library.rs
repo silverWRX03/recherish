@@ -4,7 +4,6 @@ use std::cmp::Reverse;
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::{self, Read};
-use std::os::windows::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::channel;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -14,19 +13,21 @@ use std::time::{Duration, Instant};
 use serde::Serialize;
 use time::OffsetDateTime;
 use uuid::Uuid;
-use windows_sys::Win32::Storage::FileSystem::GetDriveTypeW;
 
 use crate::backups;
 use crate::check::{Checked, check, with_id};
 use crate::disk::{
     A_WHILE, Disk, NEW, beside, is_real_file, is_real_folder, is_worn, patiently, patiently_for,
 };
+use crate::drives::is_stick;
 use crate::error::{Doing, Error, Result};
+use crate::lying::{Lies, Lying};
 use crate::messages::{self, Message, Note, Recording, Sounds};
 use crate::names::{BoxId, file_name, folder_name};
 use crate::originals::{self, Incoming, Original};
 use crate::recycle::Bin;
 use crate::remembered::{Known, Remembered, Whereabouts};
+use crate::whole::{self, FromZip, WHOLE, no_zips, small_in_box};
 
 const FILE: &str = "project.json";
 /// Far more than any box has (the rules stop at 100,000 prints), and not enough to fill the memory.
@@ -60,6 +61,15 @@ pub struct Library {
     pub(crate) disk: Disk,
     /// What was last seen on drives that may be away.
     remembered: Remembered,
+    /// Where the photos and movies lie that aren't in their box.
+    pub(crate) lying: Lying,
+    /// Files that were changed since they were added, and aren't that photo any more.
+    pub(crate) changed: Mutex<HashSet<Lies>>,
+    /// Drives that gave no answer about a photo, and when.
+    pub(crate) no_answer: Mutex<HashMap<PathBuf, Instant>>,
+    /// Held while something is taken out of a zip: whoever wants the same one waits for it.
+    pub(crate) together: Mutex<()>,
+    pub(crate) from_zip: FromZip,
     /// Where each box lay that was opened: what is changed in it goes back there and nowhere else.
     opened: Mutex<HashMap<BoxId, PathBuf>>,
     /// Folders on drives that have been asked and haven't answered yet, and since when.
@@ -84,10 +94,10 @@ pub(crate) enum Drive {
 type Index = HashMap<BoxId, Home>;
 
 #[derive(Clone)]
-struct Home {
-    folder: PathBuf,
+pub(crate) struct Home {
+    pub folder: PathBuf,
     /// This box's own small copies.
-    cache: PathBuf,
+    pub cache: PathBuf,
 }
 
 /// What the Boxes screen shows (`BoxSummary` in the app's storage.ts), and the folder's name.
@@ -196,8 +206,8 @@ enum Answer {
     Away,
 }
 
-struct Reading {
-    checked: Checked,
+pub(crate) struct Reading {
+    pub checked: Checked,
     earlier: Option<Earlier>,
 }
 
@@ -222,6 +232,11 @@ impl Library {
             sounds: Arc::default(),
             disk,
             remembered: Remembered::default(),
+            lying: Lying::default(),
+            changed: Mutex::default(),
+            no_answer: Mutex::default(),
+            together: Mutex::default(),
+            from_zip: no_zips,
             opened: Mutex::default(),
             asked: Arc::default(),
             answers_within: ANSWERS_WITHIN,
@@ -235,6 +250,17 @@ impl Library {
     pub fn remembering(self, file: PathBuf) -> Self {
         Self {
             remembered: Remembered::in_file(file),
+            ..self
+        }
+    }
+
+    /// The same, and where the photos of each box lie is kept in this folder, which is never in a box. `from_zip` reads
+    /// the ones that lie in a zip.
+    #[must_use]
+    pub fn finding(self, folder: PathBuf, from_zip: FromZip) -> Self {
+        Self {
+            lying: Lying::in_folder(folder),
+            from_zip,
             ..self
         }
     }
@@ -257,6 +283,13 @@ impl Library {
                 if let Ok(originals) = originals_in(&folder) {
                     originals::sweep(&originals);
                 }
+                whole::sweep(&folder);
+            }
+            // What was taken out of a zip is taken out again when it is wanted.
+            for cache in fs::read_dir(&place.cache).into_iter().flatten().flatten() {
+                if cache.file_type().is_ok_and(|t| t.is_dir()) {
+                    let _ = fs::remove_dir_all(cache.path().join(WHOLE));
+                }
             }
         }
     }
@@ -270,6 +303,14 @@ impl Library {
     pub fn list(&self) -> Shelf {
         let silent = self.silent(self.all_places(), self.answers_within);
         let now = self.scan(&mut self.lock(), &silent);
+        if now.unreadable.is_empty() {
+            let away: HashSet<&str> = now.away.iter().map(|k| k.id.as_str()).collect();
+            let is = |r: &Reading, id| r.checked.id == id;
+            self.lying.tidy(|id| {
+                let id_text = id.to_string();
+                away.contains(id_text.as_str()) || now.found.iter().any(|(_, r)| is(r, id))
+            });
+        }
         let mut boxes: Vec<BoxSummary> = now.found.iter().map(|(h, r)| summary(h, r)).collect();
         boxes.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
         // Nobody knows when those were last changed, so they stand after the others.
@@ -426,6 +467,8 @@ impl Library {
         if second {
             id = BoxId::fresh();
             self.give_id(arriving, id)?;
+            // What isn't in the folder lies where it does for the first one.
+            let _ = self.lying.copy(checked.id, id);
             name.push_str(" (copy)");
         }
         let folder = self.give_name(arriving, &name)?;
@@ -453,6 +496,7 @@ impl Library {
         index.remove(&id);
         self.opened().remove(&id);
         self.remembered.forget(id);
+        self.lying.let_go(id);
         clear_cache(&home);
         Ok(())
     }
@@ -481,6 +525,7 @@ impl Library {
         index.remove(&id);
         self.opened().remove(&id);
         self.remembered.forget(id);
+        self.lying.forget(id);
         // What can't be removed now (a movie still playing) goes at the next start.
         let _ = fs::remove_dir_all(&leaving);
         clear_cache(&home);
@@ -490,16 +535,22 @@ impl Library {
     // ---- Photos and movies -------------------------------------------------------------------------
 
     /// Where a box's photos and movies go and where its small copies go, for `crates/indexer`, which
-    /// writes many at once. The cache may not be made yet.
-    pub fn folders(&self, id: BoxId) -> Result<(PathBuf, PathBuf)> {
+    /// writes many at once. The cache may not be made yet, and nor may the first when nothing is `to_copy` there.
+    pub fn folders(&self, id: BoxId, to_copy: bool) -> Result<(PathBuf, PathBuf)> {
         let home = self.place_of(id)?;
-        Ok((originals::make_folder(&home.folder)?, home.cache))
-    }
-
-    /// The same, only to read from: nothing is made.
-    pub fn where_kept(&self, id: BoxId) -> Result<(PathBuf, PathBuf)> {
-        let home = self.place_of(id)?;
-        Ok((originals_in(&home.folder)?, home.cache))
+        let originals = if to_copy {
+            originals::make_folder(&home.folder)?
+        } else {
+            let mut folder = home.folder;
+            for part in originals::FOLDER {
+                folder.push(part);
+                if !is_real_folder(&folder) && fs::symlink_metadata(&folder).is_ok() {
+                    return Err(Error::Link);
+                }
+            }
+            folder
+        };
+        Ok((originals, home.cache))
     }
 
     /// Where what the app makes for a box goes, such as its small copies. It may not be made yet, and nor may
@@ -523,17 +574,6 @@ impl Library {
         incoming.finish_as(name)
     }
 
-    /// Where a photo or movie lies, to read it from.
-    pub fn original(&self, id: BoxId, name: &str) -> Result<PathBuf> {
-        let name = file_name(name)?;
-        let path = originals_in(&self.place_of(id)?.folder)?.join(name);
-        if is_real_file(&path) {
-            Ok(path)
-        } else {
-            Err(Error::NoSuchFile)
-        }
-    }
-
     /// Keeps a small copy. It can always be made again, so nothing waits for it to reach the disk.
     pub fn put_small_copy(&self, id: BoxId, name: &str, bytes: &[u8]) -> Result<()> {
         let name = file_name(name)?;
@@ -552,12 +592,20 @@ impl Library {
         done.doing("keeping a small copy")
     }
 
-    /// Where a small copy lies. `None` means it has to be made again: that is never an error.
+    /// Where a small copy lies: in the cache, or else the one that came in the box. `None` means it has to be made
+    /// again: that is never an error.
     pub fn small_copy(&self, id: BoxId, name: &str) -> Result<Option<PathBuf>> {
         let name = file_name(name)?;
-        let cache = self.place_of(id)?.cache;
-        let path = cache.join(name);
-        Ok((is_real_folder(&cache) && is_real_file(&path)).then_some(path))
+        let home = self.place_of(id)?;
+        let path = home.cache.join(name);
+        if is_real_folder(&home.cache) && is_real_file(&path) {
+            return Ok(Some(path));
+        }
+        // There is one size of them in the box: for the smallest it does as well.
+        let other = name
+            .strip_suffix("-160.jpg")
+            .map(|id| format!("{id}-480.jpg"));
+        Ok(small_in_box(&home, other.as_deref().unwrap_or(name)))
     }
 
     // ---- Messages ----------------------------------------------------------------------------------
@@ -648,7 +696,7 @@ impl Library {
         self.opened.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn drive_of(&self, folder: &Path) -> Drive {
+    pub(crate) fn drive_of(&self, folder: &Path) -> Drive {
         (self.drive_of)(&self.remembered, folder)
     }
 
@@ -826,11 +874,15 @@ impl Library {
         for (mut home, mut reading) in found {
             if index.contains_key(&reading.checked.id) {
                 let id = BoxId::fresh();
+                let first = reading.checked.id;
                 match self
                     .give_id(&home.folder, id)
                     .and_then(|()| read_box(&home.folder))
                 {
-                    Ok(again) => reading = again,
+                    Ok(again) => {
+                        let _ = self.lying.copy(first, id);
+                        reading = again;
+                    }
                     Err(why) => {
                         unreadable.push(Unreadable {
                             folder: home.folder,
@@ -897,10 +949,16 @@ impl Library {
         })
     }
 
+    /// A box as it was last saved.
+    pub(crate) fn saved(&self, id: BoxId) -> Result<Reading> {
+        let silent = self.silent_for(id);
+        Ok(self.find(&mut self.lock(), id, &silent)?.1)
+    }
+
     /// Where a box lies, for its photos: asked for hundreds of times in a row, so it only makes sure
     /// that the folder is still there. Photos are named after what is in them, so the wrong one can't
     /// be shown.
-    fn place_of(&self, id: BoxId) -> Result<Home> {
+    pub(crate) fn place_of(&self, id: BoxId) -> Result<Home> {
         // Looked at without the lock, too: a drive may take its time over this.
         let last = self.lock().get(&id).cloned();
         if let Some(home) = &last
@@ -1158,7 +1216,7 @@ fn is_passing(name: &str) -> bool {
 }
 
 /// A box's originals folder, if it is really in the box.
-fn originals_in(home: &Path) -> Result<PathBuf> {
+pub(crate) fn originals_in(home: &Path) -> Result<PathBuf> {
     let mut folder = home.to_owned();
     for part in originals::FOLDER {
         folder.push(part);
@@ -1216,24 +1274,18 @@ fn answer(disk: &Disk, folder: &Path) -> Answer {
     }
 }
 
-/// What Windows calls a stick or a card.
-const DRIVE_REMOVABLE: u32 = 2;
-
 fn drive_of(remembered: &Remembered, folder: &Path) -> Drive {
     if remembered.is_beside(folder) {
         return Drive::Own;
     }
-    let root = folder.ancestors().last().unwrap_or(folder);
-    let wide: Vec<u16> = root.as_os_str().encode_wide().chain([0]).collect();
-    // SAFETY: a path that ends in a zero, and it is only read.
-    if unsafe { GetDriveTypeW(wide.as_ptr()) } == DRIVE_REMOVABLE {
+    if is_stick(folder) {
         Drive::Stick
     } else {
         Drive::Other
     }
 }
 
-fn locked<T>(lock: &Mutex<T>) -> MutexGuard<'_, T> {
+pub(crate) fn locked<T>(lock: &Mutex<T>) -> MutexGuard<'_, T> {
     lock.lock().unwrap_or_else(PoisonError::into_inner)
 }
 

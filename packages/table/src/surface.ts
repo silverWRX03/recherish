@@ -86,9 +86,12 @@ function blank(kind: SurfaceKind): Store {
 
 function quick(kind: SurfaceKind): string {
   // A small version painted at once, shown until the full surface is ready.
-  const { px, paint } = SPEC[kind];
-  const w = px.width / 16;
-  const h = px.height / 16;
+  const { px } = SPEC[kind];
+  return pictureOf(kind, px.width / 16, px.height / 16);
+}
+
+function pictureOf(kind: SurfaceKind, w: number, h: number): string {
+  const { paint } = SPEC[kind];
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
@@ -195,6 +198,19 @@ export function useSurface(kind: SurfaceKind): Surface {
 /** The table's wood, at every size. */
 export function useWood(): Surface {
   return useSurface('wood');
+}
+
+let early = '';
+
+/**
+ * The wood as one picture, for whoever lays it out by themselves: as large as it gets, or `half` that. Where no table has
+ * been painted yet, as in a keepsake opened from a folder, it is painted now, and less fine.
+ */
+export function woodPicture(half = false): string {
+  const { levels, ready } = stores.wood.surface;
+  if (ready) return levels[half ? 1 : 0] as string;
+  early ||= pictureOf('wood', WOOD_PX.width * 0.625, WOOD_PX.height * 0.625);
+  return early;
 }
 
 /** For tests: whether the table's wood has been painted. */

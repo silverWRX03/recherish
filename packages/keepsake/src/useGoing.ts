@@ -1,4 +1,4 @@
-import { placeAt, placesIn, type StoryPlace, type Timeline } from '@recherish/engine';
+import { partAt, placeAt, placesIn, type StoryPlace, type Timeline } from '@recherish/engine';
 import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { softly, within } from './softly.ts';
 
@@ -22,6 +22,8 @@ export interface Going {
   places: readonly StoryPlace[];
   /** The place the story is at, or on its way to. */
   at: number;
+  /** The part of the story it is in, in order; -1 before the first. */
+  part: number;
   /** While the photos go by under a finger: the place that would be gone to. */
   passing: number | null;
   /** One press. */
@@ -226,7 +228,10 @@ export function useGoing(around: Around): Going {
   );
 
   const at = passing ?? placeAt(places, around.t);
-  return { places, at, passing, press, hold, letGo, to, anew };
+  // While photos go by, the part of the one that goes by.
+  const part =
+    passing === null ? partAt(timeline.chapterTimes, around.t) : (places[at]?.chapter ?? -1);
+  return { places, at, part, passing, press, hold, letGo, to, anew };
 }
 
 function fadeAway(root: HTMLElement | null, nodeId: string | undefined): Animation | undefined {

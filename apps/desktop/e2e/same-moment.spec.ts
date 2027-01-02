@@ -6,6 +6,8 @@
 import { expect } from '@playwright/test';
 import { rng } from '@recherish/engine';
 import {
+  chooseActivity,
+  chooseTheme,
   frameState,
   openStandInBox,
   pixelDiff,
@@ -20,8 +22,7 @@ for (const look of ['Celebration', 'Family Table', 'Remembrance']) {
     // Home movies in the box too: the photos around them still hold to the pixel.
     await openStandInBox(page, 80, { movies: 2 });
     if (look !== 'Celebration') {
-      await page.getByRole('button', { name: 'Settings' }).click();
-      await page.getByRole('menuitemradio', { name: look }).click();
+      await chooseTheme(page, look);
     }
     await page.getByRole('button', { name: 'Watch', exact: true }).click();
     await expect(page.locator('.watch')).toBeVisible();
@@ -64,27 +65,34 @@ for (const look of ['Celebration', 'Family Table', 'Remembrance']) {
 }
 
 // The graphics card gets ready at the opening for what it paints later on (`readied.ts`): a little of each lies there.
-test('what is readied at the opening is seen by nobody, and gone at once', async ({
-  still: page,
-}) => {
-  await page.goto('/?standins=12&loves=gymnastics&name=Ada');
-  await page.getByText('Adding photos…').waitFor({ state: 'hidden' });
-  await page.getByRole('button', { name: 'Watch', exact: true }).click();
-  await expect(page.locator('.watch')).toBeVisible();
-  const lying = () =>
-    page
-      .locator('.show-readied, .show-first-soft')
-      .evaluateAll((all) => all.filter((e) => getComputedStyle(e).visibility !== 'hidden').length);
+for (const [what, later] of [
+  ['what they love from the first', false],
+  ['a ball that comes later in their life', true],
+] as const)
+  test(`what is readied at the opening is seen by nobody, and gone at once: ${what}`, async ({
+    still: page,
+  }) => {
+    await page.goto(`/?standins=24&loves=${later ? '-' : 'gymnastics'}&name=Ada`);
+    await page.getByText('Adding photos…').waitFor({ state: 'hidden' });
+    if (later) await chooseActivity(page, 'Soccer', 1);
+    await page.getByRole('button', { name: 'Watch', exact: true }).click();
+    await expect(page.locator('.watch')).toBeVisible();
+    const lying = () =>
+      page
+        .locator('.show-readied, .show-first-soft')
+        .evaluateAll(
+          (all) => all.filter((e) => getComputedStyle(e).visibility !== 'hidden').length,
+        );
 
-  await seek(page, 0.2);
-  await settle(page);
-  expect(await lying()).toBeGreaterThan(2);
-  const withIt = await page.screenshot();
-  await page.addStyleTag({ content: '.show-readied, .show-first-soft { display: none }' });
-  await settle(page);
-  const diff = await pixelDiff(page, withIt, await page.screenshot());
-  expect(diff.apart, `seen, by up to ${diff.largest} of 255`).toBe(0);
+    await seek(page, 0.2);
+    await settle(page);
+    expect(await lying()).toBeGreaterThan(2);
+    const withIt = await page.screenshot();
+    await page.addStyleTag({ content: '.show-readied, .show-first-soft { display: none }' });
+    await settle(page);
+    const diff = await pixelDiff(page, withIt, await page.screenshot());
+    expect(diff.apart, `seen, by up to ${diff.largest} of 255`).toBe(0);
 
-  await seek(page, 1);
-  expect(await lying()).toBe(0);
-});
+    await seek(page, 1);
+    expect(await lying()).toBe(0);
+  });

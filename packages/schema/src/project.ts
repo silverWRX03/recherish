@@ -231,6 +231,8 @@ export const Chapter = z.strictObject({
   mood: Mood,
   /** This part of the life has a favorite of its own; without one, the story's draws it too. */
   favoriteId: Id.optional(),
+  /** That favorite's two colors in this part, where they aren't those in `dress.teams`: another school, another team. */
+  colors: z.tuple([Color, Color]).optional(),
 });
 
 export const Back = z.strictObject({

@@ -104,6 +104,12 @@ impl Places {
         self.file.with_file_name("shelf.json")
     }
 
+    /// Where the photos and movies of each box lie on this PC. It never leaves it, and is in no box: where somebody
+    /// keeps their photos often says who they are.
+    pub fn lying(&self) -> PathBuf {
+        self.file.with_file_name("lying")
+    }
+
     /// New boxes go in `folder` from now on.
     pub fn choose(&self, folder: &Path) -> io::Result<()> {
         let folder = if folder

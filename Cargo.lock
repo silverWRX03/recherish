@@ -2919,7 +2919,7 @@ dependencies = [
 
 [[package]]
 name = "recherish"
-version = "0.0.16"
+version = "0.0.17"
 dependencies = [
  "base64 0.23.1",
  "recherish-beats",
@@ -2940,14 +2940,14 @@ dependencies = [
 
 [[package]]
 name = "recherish-beats"
-version = "0.0.16"
+version = "0.0.17"
 dependencies = [
  "matrixmultiply",
 ]
 
 [[package]]
 name = "recherish-boxes"
-version = "0.0.16"
+version = "0.0.17"
 dependencies = [
  "jsonschema",
  "serde",
@@ -2962,7 +2962,7 @@ dependencies = [
 
 [[package]]
 name = "recherish-ffmpeg"
-version = "0.0.16"
+version = "0.0.17"
 dependencies = [
  "serde",
  "serde_json",
@@ -2972,7 +2972,7 @@ dependencies = [
 
 [[package]]
 name = "recherish-indexer"
-version = "0.0.16"
+version = "0.0.17"
 dependencies = [
  "fast_image_resize",
  "image",

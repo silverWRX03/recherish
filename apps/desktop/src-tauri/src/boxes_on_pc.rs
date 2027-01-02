@@ -19,6 +19,7 @@ use tauri::{AppHandle, Manager, State, WebviewWindow};
 use crate::adding::aside;
 use crate::choosing::{Pick, pick};
 use crate::diary::{self, Fact};
+use crate::keeping::Keeping;
 use crate::keepsakes::show;
 use crate::loudness::Listening;
 use crate::messages::Messages;
@@ -58,7 +59,8 @@ impl Boxes {
 
 fn library_in(places: &Places) -> Arc<Library> {
     let (home, others) = places.all();
-    Arc::new(Library::new(home, others).remembering(places.shelf()))
+    let library = Library::new(home, others).remembering(places.shelf());
+    Arc::new(library.finding(places.lying(), recherish_indexer::from_zip))
 }
 
 /// Why something didn't work: a word the page can act on, and the whole story for the log.
@@ -232,6 +234,7 @@ pub fn throw_away(
     let id = BoxId::parse(id)?;
     movies.leave(&state.library(), id);
     window.state::<Listening>().leave(id);
+    window.state::<Keeping>().leave(id);
     messages.leave(id);
     if for_good {
         state.library().remove_for_good(id)?;

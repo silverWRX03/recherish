@@ -17,12 +17,13 @@ import {
   theDrop,
 } from './party.ts';
 import { plaster } from './plaster.ts';
+import { soft } from './soft.ts';
 import type { GroundBuild, Material, OpeningBuild, SceneBuild, TurnBuild } from './stage.ts';
 import { lastStamp, partStamp } from './stamp.ts';
 import { strands } from './strands.ts';
 import { strokes } from './strokes.ts';
 import { sun } from './sun.ts';
-import { onBoards, onClay, onGrass, onPaper, onSquares, onWater } from './surfaces.ts';
+import { onBoards, onClay, onGrass, onPaper, onSquares, onWater, onWood } from './surfaces.ts';
 import { unfolds } from './unfold.ts';
 import { window } from './window.ts';
 
@@ -37,6 +38,7 @@ export const GROUNDS: Record<Favorite['ground']['surface'], GroundBuild> = {
     stage.fav(spec.act).ground.parts ? onSheets(stage, spec) : onPaper(stage, spec),
   plaster,
   map: onMap,
+  wood: onWood,
 };
 
 /** Built stretch by stretch, or `{ whole: ... }` for one that is built in one go. */
@@ -48,8 +50,8 @@ export const MATERIALS: Record<Favorite['line']['material'], Material> = {
   graphite: { whole: graphiteLine },
 };
 
-/** The look's own light, over everything. `clear` and `soft` have none of their own here. */
-export const LIGHTS: Partial<Record<Theme['world']['light'], SceneBuild>> = { window };
+/** The look's own light, over everything. `clear` has none of its own here. */
+export const LIGHTS: Partial<Record<Theme['world']['light'], SceneBuild>> = { soft, window };
 
 /** What the look does as a part of the life begins. Confetti is the air's work. */
 export const TURNS: Partial<Record<Theme['motion']['chapterTurn'], TurnBuild>> = {

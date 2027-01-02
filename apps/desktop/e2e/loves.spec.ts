@@ -1,23 +1,38 @@
+/**
+ * A keepsake drawn by what they love: its line, its ground, whoever runs along it, what all of it is made of and the
+ * colors it has. How an activity is put into a stage of their life is in levels.spec.ts.
+ */
 import { expect, type Page, test } from '@playwright/test';
 import { FAVORITES } from '@recherish/themes';
 import {
+  addActivity,
   BANNED,
-  chooseLove,
-  gear,
-  openLoves,
+  backToLevels,
+  chooseActivity,
+  chooseTheme,
+  chosenOn,
+  closeLevels,
+  dress,
+  inStages,
+  levels,
+  onCard,
+  openLevels,
   openStandInBox,
+  pixelDiff,
+  sameBox,
   seek,
+  settle,
+  stageOn,
   surfaceText,
   watchDuration,
 } from './helpers.ts';
 
-/** What the page to pick from says is chosen. */
-async function chosen(page: Page) {
-  const sheet = await openLoves(page);
-  // What it is made of is chosen there too.
-  const on = await sheet.locator('.menu-love[aria-checked="true"]').innerText();
-  await page.keyboard.press('Escape');
-  return on;
+/** The activities of this box, each once. */
+async function chosen(page: Page): Promise<string[]> {
+  await openLevels(page);
+  const all = await inStages(page);
+  await closeLevels(page);
+  return [...new Set(all.filter(Boolean))];
 }
 
 async function watch(page: Page): Promise<number> {
@@ -44,13 +59,15 @@ function world(page: Page): Promise<string> {
   );
 }
 
-test('a favorite is chosen on its page, and the keepsake is drawn by it', async ({ page }) => {
+test('an activity is chosen for all their life, and the keepsake is drawn by it', async ({
+  page,
+}) => {
   const problems: string[] = [];
   page.on('pageerror', (e) => problems.push(e.message));
   await openStandInBox(page, 40);
-  expect(await chosen(page)).toBe('None');
-  await chooseLove(page, 'Soccer');
-  expect(await chosen(page)).toBe('Soccer');
+  expect(await chosen(page)).toEqual([]);
+  await chooseActivity(page, 'Soccer');
+  expect(await chosen(page)).toEqual(['Soccer']);
 
   const duration = await watch(page);
   expect(duration).toBeGreaterThan(60);
@@ -85,11 +102,7 @@ test('while it is painted there are a few words, and then it begins at the very 
   page,
 }) => {
   await openStandInBox(page, 24);
-  const sheet = await openLoves(page);
-  await sheet.getByRole('radio', { name: 'Drum kit', exact: true }).click();
-  await sheet.getByRole('radio', { name: 'Clay' }).check();
-  await page.keyboard.press('Escape');
-  await expect(sheet).toBeHidden();
+  await chooseActivity(page, 'Drum kit', 'every', { made: 'Clay' });
   // Nothing outside can look while it is painted, so the page itself writes down what it showed.
   await page.evaluate(() => {
     const seen: { words: string; show: boolean; t: number }[] = [];
@@ -122,16 +135,12 @@ test('what they love can be made of clay or watercolor, or be the real thing', a
   const problems: string[] = [];
   page.on('pageerror', (e) => problems.push(e.message));
   await openStandInBox(page, 24);
-  const sheet = await openLoves(page);
-  const made = sheet.getByRole('group', { name: 'Made of' });
-  // With nothing chosen there is nothing to make.
-  await expect(made).toHaveCount(0);
-  await sheet.getByRole('radio', { name: 'Hockey', exact: true }).click();
-  await expect(made.getByRole('radio', { name: 'Paper' })).toBeChecked();
-  await expect(made.getByRole('radio')).toHaveCount(4);
-  await made.getByRole('radio', { name: 'Clay' }).check();
-  await expect(sheet).toBeVisible();
-  await page.keyboard.press('Escape');
+  await openLevels(page);
+  await addActivity(page, 'Hockey');
+  await expect(chosenOn(page, 'made')).toHaveAccessibleName('Paper');
+  await expect(onCard(page, 'made').getByRole('radio')).toHaveCount(4);
+  await dress(page, { made: 'Clay' });
+  await closeLevels(page);
 
   let duration = await watch(page);
   await seek(page, duration * 0.4);
@@ -143,22 +152,23 @@ test('what they love can be made of clay or watercolor, or be the real thing', a
   expect(await world(page)).toBe(once);
   await page.keyboard.press('Escape');
 
-  await openLoves(page);
-  await made.getByRole('radio', { name: 'Watercolor' }).check();
-  await page.keyboard.press('Escape');
+  await openLevels(page);
+  await stageOn(page, 0).click();
+  await dress(page, { made: 'Watercolor' });
+  await closeLevels(page);
   duration = await watch(page);
   await seek(page, duration - 0.5);
   await expect(page.locator('.show')).toHaveAttribute('data-made', 'watercolor');
   await page.keyboard.press('Escape');
 
   // Another one is made of the same.
-  await chooseLove(page, 'Soccer');
-  await openLoves(page);
-  await expect(made.getByRole('radio', { name: 'Watercolor' })).toBeChecked();
+  await openLevels(page);
+  await addActivity(page, 'Soccer');
+  await expect(chosenOn(page, 'made')).toHaveAccessibleName('Watercolor');
 
   // Or it is the real thing.
-  await made.getByRole('radio', { name: 'Real' }).check();
-  await page.keyboard.press('Escape');
+  await dress(page, { made: 'Real' });
+  await closeLevels(page);
   duration = await watch(page);
   await expect(page.locator('.show')).toHaveAttribute('data-made', 'real');
   await seek(page, duration * 0.4);
@@ -173,15 +183,24 @@ test('each thing they love can be made of something else, in one keepsake', asyn
   const problems: string[] = [];
   page.on('pageerror', (e) => problems.push(e.message));
   await openStandInBox(page, 24, { loves: 'softball,dance,softball' });
-  const sheet = await openLoves(page);
-  // One row for each, however often it comes back.
-  const row = (name: string) => sheet.getByRole('group', { name: `${name} made of`, exact: true });
-  await expect(sheet.getByRole('group', { name: /made of/i })).toHaveCount(2);
-  await expect(row('Softball').getByRole('radio', { name: 'Paper' })).toBeChecked();
-  await row('Softball').getByRole('radio', { name: 'Clay' }).check();
-  await row('Dance').getByRole('radio', { name: 'Real' }).check();
-  await expect(row('Softball').getByRole('radio', { name: 'Clay' })).toBeChecked();
-  await page.keyboard.press('Escape');
+  await openLevels(page);
+  /** What the one in this stage is made of. */
+  const madeIn = async (stage: number) => {
+    await stageOn(page, stage).click();
+    const made = await chosenOn(page, 'made').evaluate((e) => e.closest('label')?.textContent);
+    await backToLevels(page);
+    return made;
+  };
+  expect(await madeIn(0)).toBe('Paper');
+  await stageOn(page, 0).click();
+  await dress(page, { made: 'Clay' });
+  await backToLevels(page);
+  await stageOn(page, 1).click();
+  await dress(page, { made: 'Real' });
+  await backToLevels(page);
+  // The one that comes back is the same one, and made of the same.
+  expect([await madeIn(0), await madeIn(1), await madeIn(2)]).toEqual(['Clay', 'Real', 'Clay']);
+  await closeLevels(page);
 
   const duration = await watch(page);
   const show = page.locator('.show');
@@ -202,25 +221,88 @@ test('each thing they love can be made of something else, in one keepsake', asyn
 
   // Taken back like anything else.
   await page.keyboard.press('Control+z');
-  await openLoves(page);
-  await expect(row('Dance').getByRole('radio', { name: 'Paper' })).toBeChecked();
-  await expect(row('Softball').getByRole('radio', { name: 'Clay' })).toBeChecked();
+  await openLevels(page);
+  expect([await madeIn(0), await madeIn(1)]).toEqual(['Clay', 'Paper']);
   expect(problems).toEqual([]);
 });
 
+/** One whose theme always had a line of its own, and the two that lay a life out another way when nothing is chosen. */
+for (const theme of ['Celebration', 'Remembrance', 'Family Table'])
+  test(`one stage is made of something, and the others stay the theme’s: ${theme}`, async ({
+    page,
+  }) => {
+    test.setTimeout(240_000);
+    const problems: string[] = [];
+    page.on('pageerror', (e) => problems.push(e.message));
+    await sameBox(page);
+    await openStandInBox(page, 24);
+    await chooseTheme(page, theme);
+    await openLevels(page);
+    await addActivity(page, 'Soccer', 1);
+    await closeLevels(page);
+
+    /** Each stage in Watch: its ground, what it is made of, and its picture. */
+    const look = async () => {
+      await watch(page);
+      const times = await page.evaluate(() => window.__recherishWatch?.chapterTimes ?? []);
+      const seen: { ground: string; made: string; picture: Buffer }[] = [];
+      for (const t of times) {
+        await seek(page, t + 4);
+        await settle(page);
+        const { surface = '', made = '' } = await page
+          .locator('.watch .show')
+          .evaluate((e: HTMLElement) => ({ ...e.dataset }));
+        seen.push({ ground: surface, made, picture: await page.screenshot() });
+      }
+      await page.keyboard.press('Escape');
+      await expect(page.locator('.watch')).toHaveCount(0);
+      return seen;
+    };
+    /** How much of the picture is another, from none of it to all. */
+    const other = async (a?: { picture: Buffer }, b?: { picture: Buffer }) => {
+      const { apart, total } = await pixelDiff(page, a?.picture as Buffer, b?.picture as Buffer);
+      return apart / total;
+    };
+
+    const paper = await look();
+    expect(paper.map((s) => s.ground === 'grass')).toEqual([false, true, false]);
+    let before = paper;
+    for (const [name, made] of [
+      ['Clay', 'clay'],
+      ['Watercolor', 'watercolor'],
+    ]) {
+      await openLevels(page);
+      await stageOn(page, 1).click();
+      await dress(page, { made: name });
+      await closeLevels(page);
+      const now = await look();
+      // Only soccer says it, and only its stage is drawn in it.
+      expect(now.map((s) => s.made === made)).toEqual([false, true, false]);
+      expect(now.map((s) => s.ground)).toEqual(paper.map((s) => s.ground));
+      expect(
+        await other(now[1], before[1]),
+        `soccer in ${name} is another picture`,
+      ).toBeGreaterThan(0.2);
+      for (const i of [0, 2])
+        expect
+          .soft(await other(now[i], paper[i]), `stage ${i + 1} beside ${name}`)
+          .toBeLessThan(0.02);
+      before = now;
+    }
+    expect(problems).toEqual([]);
+  });
+
 test('beside clay it stays day at the end on paper too', async ({ page }) => {
   await openStandInBox(page, 24, { loves: 'softball,dance' });
-  await gear(page).click();
-  await page.getByRole('menuitemradio', { name: 'Golden Hour', exact: true }).click();
-  await page.keyboard.press('Escape');
+  await chooseTheme(page, 'Golden Hour');
   // All in paper: the sun goes on both.
   await watch(page);
   await expect(page.locator('.show-night')).not.toHaveCount(0);
   await page.keyboard.press('Escape');
-  const sheet = await openLoves(page);
-  const dance = sheet.getByRole('group', { name: 'Dance made of' });
-  await dance.getByRole('radio', { name: 'Clay' }).check();
-  await page.keyboard.press('Escape');
+  await openLevels(page);
+  await stageOn(page, 1).click();
+  await dress(page, { made: 'Clay' });
+  await closeLevels(page);
   await watch(page);
   await expect(page.locator('.show')).toHaveCount(1);
   await expect(page.locator('.show-night')).toHaveCount(0);
@@ -228,7 +310,7 @@ test('beside clay it stays day at the end on paper too', async ({ page }) => {
 
 test('jumping away while the runner goes by leaves nothing of it behind', async ({ page }) => {
   await openStandInBox(page, 24);
-  await chooseLove(page, 'Hockey');
+  await chooseActivity(page, 'Hockey');
   const duration = await watch(page);
   const near = page.locator('.show-close .show-runner');
   const gaps = await page.evaluate(() => {
@@ -253,113 +335,56 @@ test('jumping away while the runner goes by leaves nothing of it behind', async 
   expect(by).toBeGreaterThan(1);
 });
 
-test('each part of the life can have its own, and it can all be undone', async ({ page }) => {
+test('each stage of their life can have its own, and it can all be undone', async ({ page }) => {
   await openStandInBox(page, 40);
-  await chooseLove(page, 'Soccer');
-  await openLoves(page);
-  await page.getByRole('button', { name: 'Each part' }).click();
-  await page.getByLabel('Growing up').selectOption('Guitar');
-  await page.getByLabel('These last years').selectOption('Guitar');
-  await page.keyboard.press('Escape');
+  await openLevels(page);
+  await addActivity(page, 'Soccer', 0);
+  for (const n of [1, 2]) await onCard(page, 'when').getByRole('button').nth(n).click();
+  await backToLevels(page);
+  await addActivity(page, 'Guitar', -1);
+  await onCard(page, 'when').getByRole('button').nth(-2).click();
+  await backToLevels(page);
+  expect(await inStages(page)).toEqual(['Soccer', 'Soccer', 'Soccer', 'Guitar', 'Guitar']);
+  await closeLevels(page);
 
   const duration = await watch(page);
   await seek(page, 1);
   await expect(page.locator('.show')).toHaveAttribute('data-surface', 'grass');
   await seek(page, duration - 0.5);
   await expect(page.locator('.show')).toHaveAttribute('data-surface', 'boards');
-  await expect(page.locator('.show-world .show-runner')).toHaveCount(2);
+  // Without the copies that lie in the very first picture, for the graphics card.
+  await expect(page.locator('.show-world .show-runner:not(.show-readied)')).toHaveCount(2);
   await page.keyboard.press('Escape');
 
-  // Two parts and the first choice: three steps back, and there is none again.
-  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Undo' }).click();
-  expect(await chosen(page)).toBe('None');
+  // One step for each stage it was put into, and there is none again.
+  for (let i = 0; i < 5; i++) await page.getByRole('button', { name: 'Undo' }).click();
+  expect(await chosen(page)).toEqual([]);
 });
 
-test('every favorite is there once, in its group, and the keys find their way around', async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 640, height: 480 });
-  await openStandInBox(page, 12);
-  const sheet = await openLoves(page);
-  const all = sheet.getByRole('radio');
-  const names = await all.allInnerTexts();
-  expect(names.length).toBeGreaterThan(21);
-  expect(new Set(names).size).toBe(names.length);
-  expect(names.slice(0, 2)).toEqual(['None', 'Just their name']);
-
-  // Even in the smallest window each can be brought into sight, whole, and none is wider than its place.
-  for (const one of await all.all()) {
-    await one.scrollIntoViewIfNeeded();
-    await expect(one).toBeInViewport({ ratio: 0.99 });
-    expect(await one.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
-  }
-  await sheet.getByRole('button', { name: 'Music' }).click();
-  await expect(sheet.getByRole('heading', { name: 'Music' })).toBeInViewport();
-  await expect(sheet.getByRole('radio', { name: 'Piano, keyboard' })).toBeInViewport();
-
-  // With the keys: they look around without choosing, and the space bar chooses.
-  await all.first().focus();
-  await page.keyboard.press('ArrowRight');
-  await expect(all.nth(1)).toBeFocused();
-  await page.keyboard.press('ArrowDown');
-  await expect(sheet.getByRole('radio', { name: 'Basketball' })).toBeFocused();
-  await expect(all.first()).toBeChecked();
-  await page.keyboard.press('Space');
-  await expect(sheet.getByRole('radio', { name: 'Basketball' })).toBeChecked();
-  expect(await surfaceText(page)).not.toMatch(BANNED);
-  await page.keyboard.press('Escape');
-  await expect(sheet).toHaveCount(0);
-
-  // The gear says what is chosen now.
-  await gear(page).click();
-  await expect(page.getByRole('button', { name: /now Basketball$/ })).toBeVisible();
-});
-
-test('they can look like themselves: team colors, figure, hair and skin', async ({ page }) => {
+test('they can look like themselves: colors, figure, hair and skin', async ({ page }) => {
   await openStandInBox(page, 24);
-  const theirs = page.getByRole('group', { name: 'Make it theirs' });
-  const way = page.getByRole('button', { name: 'Make it theirs' });
+  await openLevels(page);
+  // Only where somebody is drawn.
+  await addActivity(page, 'Guitar', 0);
+  for (const line of ['figure', 'hair', 'skin'] as const)
+    await expect(onCard(page, line)).toHaveCount(0);
+  await backToLevels(page);
+  await addActivity(page, 'Diving');
 
-  // Only for a favorite with a team, or with someone drawn.
-  const loves = await openLoves(page);
-  await expect(way).toHaveCount(0);
-  await loves.getByRole('radio', { name: 'Guitar', exact: true }).click();
-  await expect(way).toHaveCount(0);
-  await loves.getByRole('radio', { name: 'Diving' }).click();
-  await way.click();
-  await expect(theirs).toBeVisible();
-
-  // The colors are this sport's own, and say so.
-  await expect(theirs.locator('.theirs-name')).toHaveText('Diving');
+  const drawnAs = (what: string) => levels(page).locator('.ground').locator(what);
   const blue = '#5aa9e6';
-  const preview = theirs.locator('.theirs-preview');
-  await theirs.getByRole('button', { name: 'First color' }).click();
-  await theirs.getByRole('button', { name: 'Light blue' }).click();
-  await expect(preview.locator(`stop[stop-color="${blue}"], path[fill="${blue}"]`)).not.toHaveCount(
-    0,
-  );
-  const skin = theirs.getByRole('group', { name: 'Skin' });
-  await skin.getByRole('menuitemradio', { name: 'Light brown' }).click();
-  await expect(skin.getByRole('menuitemradio', { checked: true })).toHaveAccessibleName(
-    'Light brown',
-  );
-  await expect(preview.locator('path[fill="#a9693f"]')).not.toHaveCount(0);
+  await dress(page, { first: 'Light blue' });
+  await expect(drawnAs(`stop[stop-color="${blue}"], path[fill="${blue}"]`)).not.toHaveCount(0);
+  await dress(page, { skin: 'Light brown' });
+  await expect(drawnAs('path[fill="#a9693f"]')).not.toHaveCount(0);
   // Another figure brings the suit of the sport, and hair that goes with it until that is chosen.
-  const now = (group: string) =>
-    theirs.getByRole('group', { name: group, exact: true }).getByRole('menuitemradio', {
-      checked: true,
-    });
-  await expect(now('Figure')).toHaveText('Female');
-  await theirs.getByRole('menuitemradio', { name: 'Male', exact: true }).click();
-  await expect(now('Figure')).toHaveText('Male');
-  await expect(theirs.getByRole('group', { name: 'Suit' })).toHaveCount(0);
-  await expect(now('Hair')).toHaveText('Short');
-  await theirs.getByRole('menuitemradio', { name: 'Long' }).click();
-  await expect(now('Hair')).toHaveText('Long');
-  await theirs.getByRole('menuitemradio', { name: 'Red', exact: true }).click();
-  await expect(preview.locator('path[fill="#a8431f"]')).not.toHaveCount(0);
+  await expect(chosenOn(page, 'figure')).toHaveText('Female');
+  await dress(page, { figure: 'Male' });
+  await expect(chosenOn(page, 'hair')).toHaveText('Short');
+  await dress(page, { hair: 'Long', hairColor: 'Red' });
+  await expect(drawnAs('path[fill="#a8431f"]')).not.toHaveCount(0);
   expect(await surfaceText(page)).not.toMatch(BANNED);
-  await page.keyboard.press('Escape');
+  await closeLevels(page);
 
   // Watch draws them just so.
   await watch(page);
@@ -372,13 +397,11 @@ test('they can look like themselves: team colors, figure, hair and skin', async 
 
   // Each choice is one step back.
   await page.getByRole('button', { name: 'Undo' }).click();
-  await gear(page).click();
-  await way.click();
-  await expect(now('Hair color')).toHaveAccessibleName('Paper');
-  await expect(now('Hair')).toHaveText('Long');
-  await expect(skin.getByRole('menuitemradio', { checked: true })).toHaveAccessibleName(
-    'Light brown',
-  );
+  await openLevels(page);
+  await stageOn(page, 0).click();
+  await expect(chosenOn(page, 'hairColor')).toHaveAccessibleName('Paper');
+  await expect(chosenOn(page, 'hair')).toHaveText('Long');
+  await expect(chosenOn(page, 'skin')).toHaveAccessibleName('Light brown');
 });
 
 test('the goal stands there before anyone gets to it, and the puck is in it after', async ({
@@ -388,7 +411,7 @@ test('the goal stands there before anyone gets to it, and the puck is in it afte
   const { picture = '', hit = '' } = hockey?.finish ?? {};
   const [net, puck] = [picture, hit].map((name) => hockey?.pictures[name]?.shapes[1]?.d ?? '');
   await openStandInBox(page, 24);
-  await chooseLove(page, 'Hockey');
+  await chooseActivity(page, 'Hockey');
   const duration = await watch(page);
   /** How much of it can be seen, with everything it lies in. */
   const seen = (d: string | undefined) =>
@@ -408,7 +431,7 @@ test('the goal stands there before anyone gets to it, and the puck is in it afte
 
 test('a home movie plays in its place on the line, with its own sound', async ({ page }) => {
   await openStandInBox(page, 24, { movies: 2 });
-  await chooseLove(page, 'Guitar');
+  await chooseActivity(page, 'Guitar');
   await watch(page);
   const windows = await page.evaluate(() => window.__recherishWatch?.movies ?? []);
   expect(windows).toHaveLength(2);
@@ -436,7 +459,7 @@ test('a home movie plays in its place on the line, with its own sound', async ({
 
 test('with nothing chosen, Celebration draws the name with its own line', async ({ page }) => {
   await openStandInBox(page, 40);
-  expect(await chosen(page)).toBe('None');
+  expect(await chosen(page)).toEqual([]);
   const duration = await watch(page);
   await expect(page.locator('.watch .show')).toHaveCount(1);
 
@@ -474,7 +497,7 @@ test('the whole name seen from afar is written bolder, however they got there', 
   page,
 }) => {
   await openStandInBox(page, 12);
-  await chooseLove(page, 'Football');
+  await chooseActivity(page, 'Football');
   const duration = await watch(page);
   /** The colors of the strokes that are seen, each look of the line on its own. */
   const looks = () =>
@@ -504,7 +527,7 @@ test('the whole name seen from afar is written bolder, however they got there', 
 test('a big box seen whole stays within what the browser can hold', async ({ page }) => {
   // Past about 120 megapixels of layers, pieces of the picture go missing (docs/design/how-it-plays.md).
   await openStandInBox(page, 200);
-  await chooseLove(page, 'Basketball');
+  await chooseActivity(page, 'Basketball');
   const duration = await watch(page);
   await seek(page, duration - 1);
   const client = await page.context().newCDPSession(page);

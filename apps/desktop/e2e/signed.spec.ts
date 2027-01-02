@@ -1,6 +1,6 @@
 /** Who wrote a note: asked once, quietly, and from then on their handwriting tells it. */
 import { expect, type Page, test } from '@playwright/test';
-import { gear, openStandInBox, seek, settle, visiblePoint, whenSaved } from './helpers.ts';
+import { chooseTheme, openStandInBox, seek, settle, visiblePoint, whenSaved } from './helpers.ts';
 
 /** What the saved box holds on the back of a print. */
 const savedBack = (page: Page, id: string) =>
@@ -90,8 +90,7 @@ test('each person who writes has a hand of their own, here and while watching', 
       await page.evaluate((f) => document.fonts.check(`20px ${f}`, 'You held'), family as string),
     ).toBe(true);
 
-  await gear(page).click();
-  await page.getByRole('menuitemradio', { name: 'Remembrance' }).click();
+  await chooseTheme(page, 'Remembrance');
   await page.getByRole('button', { name: 'Watch', exact: true }).click();
   const holds = await page.evaluate(() => window.__recherishWatch?.holds ?? []);
   for (const [i, id] of [first, second, third].entries()) {

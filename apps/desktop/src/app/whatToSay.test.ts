@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ImportResult } from './importer.ts';
 import type { NotOpened } from './notOpened.ts';
-import { asOne, whatToSay } from './whatToSay.ts';
+import { asOne, whatIsGone, whatToSay } from './whatToSay.ts';
 
 const print = (screenshot = false) =>
   ({ asset: { look: { screenshot } } }) as unknown as ImportResult['came'][number];
@@ -44,8 +44,8 @@ describe('what is said once photos have been added', () => {
   });
 
   it('says where songs go in, when some lay among the photos', () => {
-    const songs = 'Songs go in under Look & songs.';
-    expect(said({ songs: 2 })).toBe(songs);
+    const songs = said({ songs: 2 });
+    expect(songs).toMatch(/song/i);
     expect(said({ came: [], songs: 12 })).toBe(`There are no photos in there. ${songs}`);
     expect(said({ came: [print(true)], songs: 1 })).toBe(`Screenshots are in Left out. ${songs}`);
     // Two things are enough to read, and what went wrong comes first.
@@ -86,5 +86,32 @@ describe('what is said of several lots that came in one after the other', () => 
     const no = lot({ came: [], ended: 'stopped', notOpened: [cut] });
     expect(told(no)).toBeNull();
     expect(told(lot({ notOpened: [torn] }), no)).toBe('“IMG_7” couldn’t be opened.');
+  });
+});
+
+describe('photos that stay where they lie', () => {
+  const box = (...nowhere: string[]) => ({ ended: 'done' as const, nowhere });
+  const full = { ended: 'no-room' as const, nowhere: [] };
+
+  it('says so when a folder that was added again is found, and not that it is there already', () => {
+    const again = said({ came: [], duplicates: 3, again: ['a', 'b', 'c'] });
+    expect(again).toBeTruthy();
+    expect(again).not.toBe(said({ came: [], duplicates: 3 }));
+    const two = { came: [], notOpened: [], duplicates: 2, songs: 0, ended: 'finished' as const };
+    expect(whatToSay(asOne([two, { ...two, again: ['a'] }]))).toBe(again);
+  });
+
+  it('says it once when some are gone, and again only when another one is', () => {
+    expect(whatIsGone(box(), box())).toBeNull();
+    expect(whatIsGone(box('a'), box())).toBeTruthy();
+    expect(whatIsGone(box('a'), box('a'))).toBeNull();
+    expect(whatIsGone(box('a', 'b'), box('a'))).toBeTruthy();
+    // They were found, and are gone once more.
+    expect(whatIsGone(box('a'), box())).toBeTruthy();
+  });
+
+  it('says once that the PC is full', () => {
+    expect(whatIsGone(full, box())).toBeTruthy();
+    expect(whatIsGone(full, full)).toBeNull();
   });
 });

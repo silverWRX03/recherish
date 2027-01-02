@@ -12,6 +12,7 @@ import { create } from 'zustand';
 import { fault } from './faults.ts';
 import { bringIn } from './fromPC.ts';
 import type { Trouble } from './keeper.ts';
+import { keepNoMore, keepNow } from './keeping.ts';
 import { lastChanges } from './lastChange.ts';
 import { type NotOpened, short } from './notOpened.ts';
 import { allSaved, closeAnyway, savedForNow, stayOpen } from './onPC.ts';
@@ -50,6 +51,8 @@ export interface Step {
 interface AppState {
   screen: 'boxes' | 'table';
   light: Light;
+  /** "Copy every photo in", for every box on this PC: otherwise a box gets those its keepsake shows. */
+  copyAll: boolean;
   boxes: BoxSummary[];
   /** A box is being copied onto the shelf. */
   bringing: boolean;
@@ -91,10 +94,12 @@ interface AppState {
   undo(): void;
   redo(): void;
   setLight(light: Light): void;
+  setCopyAll(copyAll: boolean): void;
   setProblem(text: string | null, notOpened?: NotOpened[]): void;
 }
 
 const LIGHT_KEY = 'recherish.light';
+const COPY_KEY = 'recherish.copyAll';
 let listing = 0;
 /** Said once, not every time they come back to the boxes. */
 let unreadableBefore = 0;
@@ -108,6 +113,7 @@ const cantList = (err: unknown) => fault('shelf', err);
 export const useApp = create<AppState>((set, get) => ({
   screen: 'boxes',
   light: (localStorage.getItem(LIGHT_KEY) as Light | null) ?? 'day',
+  copyAll: localStorage.getItem(COPY_KEY) === 'yes',
   boxes: [],
   bringing: false,
   project: null,
@@ -289,6 +295,7 @@ export const useApp = create<AppState>((set, get) => ({
     // The box is saved before the shelf is read again. If it can't be, it goes on being tried.
     changes.keep(p, false);
     const id = p.projectId;
+    keepNow(id);
     void changes.write(id).then(() => {
       void get().refreshBoxes();
       // Messages that were replaced or removed can go, once the box is on the disk without them.
@@ -307,6 +314,7 @@ export const useApp = create<AppState>((set, get) => ({
     await stopSaving(p.projectId);
     // Nothing may write it back: the last change is let go with it.
     throwing = p.projectId;
+    keepNoMore(p.projectId);
     const changed = changes.forget(p.projectId);
     try {
       await throwAway(p.projectId, forGood);
@@ -372,6 +380,11 @@ export const useApp = create<AppState>((set, get) => ({
   setLight(light) {
     localStorage.setItem(LIGHT_KEY, light);
     set({ light });
+  },
+
+  setCopyAll(copyAll) {
+    localStorage.setItem(COPY_KEY, copyAll ? 'yes' : 'no');
+    set({ copyAll });
   },
 
   setProblem(problem, notOpened = []) {
@@ -534,3 +547,9 @@ if (keptOnPC) {
     await allSaved();
   };
 }
+
+/** One change to the box that is open, made in place: one step for Undo. */
+export const change = (label: string, how: (draft: Project) => void): void =>
+  useApp.getState().commit(label, (draft) => {
+    how(draft);
+  });

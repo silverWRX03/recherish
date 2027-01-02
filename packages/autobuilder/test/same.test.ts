@@ -105,6 +105,21 @@ describe('when the parts change because photos came in', () => {
     expect(next.chapters.filter((c) => c.favoriteId).length).toBeLessThan(next.chapters.length);
   });
 
+  it('keeps that favorite’s own colors there too, in a box that can be opened again', () => {
+    const colors: [string, string] = ['#7a1f2b', '#f4b92e'];
+    const chosen: Project = {
+      ...start,
+      chapters: start.chapters.map((c) =>
+        c.id === last.id ? { ...c, favoriteId: 'soccer', colors } : c,
+      ),
+    };
+    const next = add(chosen, more);
+    const loved = next.chapters.filter((c) => c.favoriteId);
+    expect(loved.length).toBeGreaterThan(0);
+    for (const c of next.chapters) expect(c.colors).toEqual(c.favoriteId ? colors : undefined);
+    expect(() => assertProject(next)).not.toThrow();
+  });
+
   it('keeps a title someone wrote, on one part only, and gives the others their new years', () => {
     const next = add(renamePart(start, last.id, 'The lake'), more);
     const titles = next.chapters.map((c) => c.title);

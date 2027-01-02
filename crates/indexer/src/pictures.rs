@@ -1,10 +1,11 @@
 //! Opening photos and making their small copies: the same sizes and names as `media.ts`, turned the
 //! way the camera's tag says, in the photo's own colors.
 
-use std::fs::File;
-use std::io::{BufReader, Cursor, Read};
+use std::borrow::Cow;
+use std::io::{self, BufRead, BufReader, Cursor, Read, Seek};
 use std::path::Path;
 
+use boxes::open_source;
 use fast_image_resize as fir;
 use image::codecs::{bmp, gif, jpeg, png, tiff, webp};
 use image::metadata::Orientation;
@@ -21,6 +22,19 @@ use crate::seeing::{Gray, Likeness};
 
 /// The long edges of the small copies.
 pub const THUMB_SIZES: [u32; 3] = [160, 480, 1280];
+
+/// The largest copy the table needs of every photo.
+const TABLE_EDGE: u32 = 480;
+
+/// Which small copies to make.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sizes {
+    /// Those for the table. Thousands of photos lie on it.
+    Table,
+    /// The large one too, and a working copy where the app can't show the original: for the few that are looked at, or
+    /// that the keepsake shows. They take four times the room.
+    All,
+}
 
 /// What a small copy is called in the cache.
 pub fn thumb_name(asset_id: &str, size: u32) -> String {
@@ -104,29 +118,90 @@ pub(crate) struct Copies {
     pub likeness: Option<Likeness>,
 }
 
+trait Reader: BufRead + Seek {}
+impl<R: BufRead + Seek> Reader for R {}
+
+/// What a photo is opened from.
+enum From<'a> {
+    File(&'a Path),
+    /// All of it, when it has been read already.
+    Read(&'a [u8]),
+}
+
+impl<'a> From<'a> {
+    fn reader(&self) -> Result<Box<dyn Reader + 'a>, Why> {
+        Ok(match self {
+            Self::File(path) => {
+                let file = open_source(path).map_err(|_| Why::Unreadable)?;
+                Box::new(BufReader::new(file))
+            }
+            Self::Read(bytes) => Box::new(Cursor::new(*bytes)),
+        })
+    }
+
+    fn whole_jpeg(&self) -> Result<Cow<'a, [u8]>, Why> {
+        match self {
+            Self::File(path) => match read_file(path, MAX_JPEG_FILE) {
+                Ok(Some(bytes)) => Ok(bytes.into()),
+                Ok(None) => Err(Why::TooLarge),
+                Err(_) => Err(Why::Unreadable),
+            },
+            Self::Read(bytes) => Ok((*bytes).into()),
+        }
+    }
+}
+
+/// All of a file. None if it is larger than `most`.
+pub(crate) fn read_file(path: &Path, most: u64) -> io::Result<Option<Vec<u8>>> {
+    let mut file = open_source(path)?;
+    let long = file.metadata()?.len();
+    if long > most {
+        return Ok(None);
+    }
+    let mut bytes = Vec::with_capacity(usize::try_from(long).unwrap_or_default());
+    file.read_to_end(&mut bytes)?;
+    Ok(Some(bytes))
+}
+
 /// Opens a photo, going by what is inside it and not by its name. What this crate can't read is
 /// offered to the helper.
 pub(crate) fn open<'g>(path: &Path, gate: &'g Gate, helper: &dyn Helper) -> Result<Open<'g>, Why> {
-    let read = || {
-        File::open(path)
-            .map(BufReader::new)
-            .map_err(|_| Why::Unreadable)
-    };
+    match open_from(&From::File(path), gate)? {
+        Tried::Open(open) => Ok(open),
+        Tried::ForHelper { needs_working } => from_helper(path, gate, helper, needs_working),
+    }
+}
+
+/// The same for one that has been read into memory. None: only the helper can open it, and that needs a file.
+pub(crate) fn open_read<'g>(bytes: &[u8], gate: &'g Gate) -> Result<Option<Open<'g>>, Why> {
+    Ok(match open_from(&From::Read(bytes), gate)? {
+        Tried::Open(open) => Some(open),
+        Tried::ForHelper { .. } => None,
+    })
+}
+
+enum Tried<'g> {
+    Open(Open<'g>),
+    /// This crate can't read it.
+    ForHelper {
+        needs_working: bool,
+    },
+}
+
+fn open_from<'g>(from: &From, gate: &'g Gate) -> Result<Tried<'g>, Why> {
+    let read = || from.reader();
     let mut head = Vec::new();
-    let mut file = read()?;
-    let front = (&mut file).take(32).read_to_end(&mut head);
+    let front = read()?.take(32).read_to_end(&mut head);
     front.map_err(|_| Why::Unreadable)?;
     let kind = image::guess_format(&head).ok();
-    match kind {
+    let open = match kind {
         Some(ImageFormat::Jpeg) => {
-            if std::fs::metadata(path).map_or(0, |m| m.len()) > MAX_JPEG_FILE {
-                return Err(Why::TooLarge);
-            }
-            let mut bytes = std::fs::read(path).map_err(|_| Why::Unreadable)?;
-            let ends = is_whole_jpeg(&bytes);
+            let whole = from.whole_jpeg()?;
+            let mut bytes = &whole[..];
+            let ends = is_whole_jpeg(bytes);
             // Half of the mark at its end is no more than none of it, but the decoder stumbles over it.
-            while !ends && bytes.last() == Some(&0xff) {
-                bytes.pop();
+            while !ends && let Some(rest) = bytes.strip_suffix(&[0xff]) {
+                bytes = rest;
             }
             let open = decode(jpeg::JpegDecoder::new(Cursor::new(bytes)), gate)?;
             if ends || reaches_its_corner(&open.image) {
@@ -147,13 +222,22 @@ pub(crate) fn open<'g>(path: &Path, gate: &'g Gate, helper: &dyn Helper) -> Resu
                     needs_working: true,
                     ..open
                 }),
-                Err(Why::WontOpen) => from_helper(path, gate, helper, true),
+                Err(Why::WontOpen) => {
+                    return Ok(Tried::ForHelper {
+                        needs_working: true,
+                    });
+                }
                 Err(why) => Err(why),
             }
         }
         // The app shows AVIF by itself. Anything else the helper can open needs a working copy.
-        kind => from_helper(path, gate, helper, kind != Some(ImageFormat::Avif)),
-    }
+        kind => {
+            return Ok(Tried::ForHelper {
+                needs_working: kind != Some(ImageFormat::Avif),
+            });
+        }
+    };
+    open.map(Tried::Open)
 }
 
 fn decode<D: ImageDecoder>(decoder: Result<D, ImageError>, gate: &Gate) -> Result<Open<'_>, Why> {
@@ -241,13 +325,13 @@ impl<'g> Open<'g> {
         (self.image.width(), self.image.height())
     }
 
-    /// Makes the small copies, and the working copy if the photo needs one. The largest is made
+    /// Makes the small copies, and the working copy if the photo needs one and all are wanted. The largest is made
     /// first and each from the one before, as the browser does. `look`: the largest is looked at too,
     /// upright by then, so the same picture saved lying on its side is still the same.
-    pub fn copies(mut self, id: &str, look: bool) -> Result<Copies, Why> {
+    pub fn copies(mut self, id: &str, sizes: Sizes, look: bool) -> Result<Copies, Why> {
         let mut files = Vec::new();
         let mut likeness = None;
-        if self.needs_working {
+        if self.needs_working && sizes == Sizes::All {
             self.image.apply_orientation(self.turn);
             self.turn = Orientation::NoTransforms;
             let whole = self.encode(&self.image, WORKING_QUALITY)?;
@@ -272,10 +356,12 @@ impl<'g> Open<'g> {
             if look && likeness.is_none() {
                 likeness = Some(Gray::of(&self.image).likeness());
             }
-            files.push((
-                thumb_name(id, size),
-                self.encode(&self.image, SMALL_QUALITY)?,
-            ));
+            if sizes == Sizes::All || size <= TABLE_EDGE {
+                files.push((
+                    thumb_name(id, size),
+                    self.encode(&self.image, SMALL_QUALITY)?,
+                ));
+            }
         }
         Ok(Copies {
             width,

@@ -119,7 +119,7 @@ export class MediaCache {
   private took: number | undefined = 0;
   private more = false;
   private assets = new Map<string, Asset>();
-  /** Photos whose small copies are being made again. */
+  /** Photos whose small copies are being made again: the two for the table, or the large one. */
   private remaking = new Map<string, Promise<void>>();
   /** Home movies that are here to play: the movie itself, or a copy of each of its scenes. */
   private movies = new Map<string, MovieCopy[]>();
@@ -216,6 +216,17 @@ export class MediaCache {
       }
     };
     await Promise.all([lane(), lane(), lane(), lane()]);
+  }
+
+  /** These were nowhere to be found, and their folder was added once more: what couldn't be had is asked for again. */
+  foundAgain(assetIds: readonly string[]) {
+    const ids = new Set(assetIds);
+    const isOf = (key: string) => ids.has(key.slice(0, key.search(/[:@]/)));
+    for (const key of this.missing) if (isOf(key)) this.missing.delete(key);
+    for (const key of this.remaking.keys()) if (isOf(key)) this.remaking.delete(key);
+    this.sheets.dispose();
+    this.sheets = this.newSheets();
+    this.bump();
   }
 
   subscribe(fn: () => void): () => void {
@@ -492,7 +503,7 @@ export class MediaCache {
       let url =
         size === 0 ? await this.fetchWhole(assetId) : await this.fetchCopy(assetId, size, when);
       if (url === null && size !== 0) {
-        await this.remake(assetId);
+        await this.remake(assetId, size === 1280);
         // Made on the PC, they are only there to be fetched; made here, they are in already.
         if (!this.urls.has(key)) url = await this.fetchCopy(assetId, size, when);
       }
@@ -566,19 +577,25 @@ export class MediaCache {
     );
   }
 
-  /** The box came without its small copies, or they were cleared: they are made again, once. */
-  private remake(assetId: string): Promise<void> {
+  /**
+   * The box came without its small copies, or they were cleared: they are made again, once. The large one of a photo
+   * is only made when it is wanted.
+   */
+  private remake(assetId: string, large = false): Promise<void> {
     const asset = this.assets.get(assetId);
     if (!asset || asset.type === 'audio') return Promise.resolve();
-    let making = this.remaking.get(assetId);
+    const all = large || asset.type === 'video';
+    const key = `${assetId}:${all ? 'all' : 'table'}`;
+    let making = this.remaking.get(key);
     if (!making) {
       making = (async () => {
-        // The app makes them itself, much faster; the page does what it can't.
-        if (await makeCopiesAgain(this.boxId, fileOf(asset))) return;
+        // The app makes them itself, much faster; the page does what it can't. Of a photo that is nowhere nobody can
+        // make one: its print shows what it has.
+        if (await makeCopiesAgain(this.boxId, fileOf(asset), all)) return;
         const made = await makeAgain(this.boxId, asset);
         for (const [size, thumb] of made) this.prime(assetId, size, thumb);
       })();
-      this.remaking.set(assetId, making);
+      this.remaking.set(key, making);
     }
     return making;
   }

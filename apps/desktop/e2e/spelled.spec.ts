@@ -5,6 +5,8 @@
 import { expect, type Page, test } from '@playwright/test';
 import {
   BANNED,
+  chooseTheme,
+  gear,
   openStandInBox,
   sameAgain,
   seek,
@@ -24,10 +26,8 @@ async function spelled(page: Page, look: string, photos: number) {
   const wrong: string[] = [];
   page.on('pageerror', (e) => wrong.push(e.message));
   await openStandInBox(page, photos);
-  await page.getByRole('button', { name: 'Settings' }).click();
-  await page.getByRole('menuitemradio', { name: look }).click();
-  if (!(await page.getByRole('menu').count()))
-    await page.getByRole('button', { name: 'Settings' }).click();
+  await chooseTheme(page, look);
+  await gear(page).click();
   await page.getByRole('menuitemcheckbox', { name: 'Spell Emma' }).click();
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Watch', exact: true }).click();

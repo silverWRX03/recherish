@@ -53,7 +53,6 @@ import {
   lookFor,
   notShown,
   openingOf,
-  THEMES,
   themeFor,
 } from '@recherish/themes';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -62,6 +61,7 @@ import { bundled, type Came } from '../app/bundles.ts';
 import { fault } from '../app/faults.ts';
 import { filesFromDrop } from '../app/importer.ts';
 import { arrangeStory, canSpell, nameOf, revealWord } from '../app/letters.ts';
+import { activitiesIn } from '../app/levels.ts';
 import { useLoudness } from '../app/loudness.ts';
 import { MediaCache } from '../app/media.ts';
 import { readingHere } from '../app/reading.ts';
@@ -73,7 +73,7 @@ import { fillScreen, giveScreenBack } from '../app/wholeScreen.ts';
 import { useStandIns } from '../dev/standIns.ts';
 import { About } from '../ui/About.tsx';
 import { GettingPhotos } from '../ui/GettingPhotos.tsx';
-import { dressedIn, Loves, lovedIn } from '../ui/Loves.tsx';
+import { Levels, Trail } from '../ui/Levels.tsx';
 import { Songs } from '../ui/Songs.tsx';
 import { type SheetOnTable, TopBar } from '../ui/TopBar.tsx';
 import { Unbroken } from '../ui/Unbroken.tsx';
@@ -86,6 +86,7 @@ import { Pills, type View } from './Pills.tsx';
 import { lidToWriteOn } from './ShoeBox.tsx';
 import { bringOthers, fannedOut, stackOf, withOthers } from './stack.ts';
 import { useAdding } from './useAdding.ts';
+import { useKeeping } from './useKeeping.ts';
 import { useLooking } from './useLooking.ts';
 import { useMarking } from './useMarking.ts';
 import { useMessages } from './useMessages.tsx';
@@ -739,6 +740,7 @@ export function TableScreen({ project }: { project: Project }) {
   const over = watching ? 'story' : lidOpen ? 'lid' : reading ? 'sheet' : null;
   const adding = useAdding(media, over, closeSheet, onArrived, onSounds);
   const { busy, addFiles } = adding;
+  useKeeping(project, busy, watching !== null);
 
   /**
    * A very full box has more in it than its keepsake shows. Whoever misses a photo looks for it here and picks
@@ -813,7 +815,7 @@ export function TableScreen({ project }: { project: Project }) {
 
   useStandIns(project, addFiles, busy);
 
-  // ---- The keepsake's choices: the name made of photos, and the look ------------------------------
+  // ---- The keepsake's choices: the name made of photos, and the theme -----------------------------
   // Both change only what Watch shows; the table stays as it is (Decided #19).
   const spelling = project.reveal.kind === 'name';
   const toggleSpell = useCallback(() => {
@@ -825,7 +827,7 @@ export function TableScreen({ project }: { project: Project }) {
   const chooseLook = useCallback(
     (id: string) => {
       const next = themeFor(id);
-      commit('Choose a look', (draft) => {
+      commit('Choose a theme', (draft) => {
         draft.theme = { ...draft.theme, themeId: next.id, themeVersion: next.version };
       });
     },
@@ -850,6 +852,15 @@ export function TableScreen({ project }: { project: Project }) {
 
   // ---- The lid ----------------------------------------------------------------------------------
   const closeLid = useCallback(() => setLidOpen(null), []);
+  /** The page the lid is opened from is gone when it closes. Then the cursor is on what opened both. */
+  const boxName = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!lidOpen) return;
+    return () =>
+      queueMicrotask(() => {
+        if (document.activeElement === document.body) boxName.current?.focus();
+      });
+  }, [lidOpen]);
   const openLid = (at: LidPlace) => {
     letGo();
     setLidOpen(at);
@@ -1123,7 +1134,7 @@ export function TableScreen({ project }: { project: Project }) {
         saving={saving}
         inIt={inIt}
         spell={
-          spelling || (canSpell(project) && !project.theme.favoriteId)
+          spelling || (canSpell(project) && !activitiesIn(project).length)
             ? {
                 word: revealWord(project),
                 name: revealWord(project) === nameOf(project),
@@ -1134,11 +1145,6 @@ export function TableScreen({ project }: { project: Project }) {
         }
         onWords={empty || busy ? undefined : () => openLid('words')}
         onOpening={empty || busy || !opening ? undefined : () => openLid('opening')}
-        look={{
-          current: look.id,
-          options: THEMES.map((t) => ({ id: t.id, name: t.name })),
-          choose: chooseLook,
-        }}
         length={
           empty
             ? undefined
@@ -1163,19 +1169,20 @@ export function TableScreen({ project }: { project: Project }) {
             ? { on: project.theme.smallSounds !== false, toggle: toggleSmall }
             : undefined
         }
-        loves={
-          empty ? undefined : { chosen: lovedIn(project), dressed: dressedIn(project).length > 0 }
-        }
         onRead={setReading}
       />
       <button
         type="button"
         className="box-name"
-        title="Open the lid"
+        ref={boxName}
+        title="Reason, theme and activities"
         disabled={busy}
-        onClick={() => openLid('name')}
+        onClick={() => {
+          letGo();
+          setReading('levels');
+        }}
       >
-        <span className="box-name-title">{project.meta.title}</span>{' '}
+        <span className="box-name-title">{project.meta.title}</span> <Trail project={project} />{' '}
         <span className="box-name-change">Change</span>
       </button>
 
@@ -1304,9 +1311,17 @@ export function TableScreen({ project }: { project: Project }) {
 
       {reading === 'photos' ? <GettingPhotos onClose={closeSheet} /> : null}
       {reading === 'about' ? <About onClose={closeSheet} /> : null}
-      {reading === 'loves' ? <Loves project={project} onClose={closeSheet} /> : null}
-      {reading === 'theirs' ? (
-        <Loves project={project} first="theirs" onClose={closeSheet} />
+      {reading === 'levels' ? (
+        <Levels
+          project={project}
+          onReason={(occasion) => void writeLid({ ...lidOf(project), occasion })}
+          onTheme={chooseLook}
+          onLid={() => {
+            closeSheet();
+            openLid('name');
+          }}
+          onClose={closeSheet}
+        />
       ) : null}
       {reading === 'songs' ? <Songs project={project} media={media} onClose={closeSheet} /> : null}
 

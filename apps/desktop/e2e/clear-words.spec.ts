@@ -4,7 +4,7 @@
  */
 import { fileURLToPath } from 'node:url';
 import { expect, type Page, test } from '@playwright/test';
-import { openStandInBox, sameBox, seek, settle } from './helpers.ts';
+import { chooseTheme, openStandInBox, sameBox, seek, settle } from './helpers.ts';
 
 type MapPaint = typeof import('../../../packages/keepsake/src/show/mapPaint.ts');
 
@@ -168,9 +168,7 @@ test('the letters of every part stand where the map was left free', async ({ pag
   test.setTimeout(240_000);
   await sameBox(page);
   await openStandInBox(page, 40);
-  await page.getByRole('button', { name: 'Settings' }).click();
-  await page.getByRole('menuitemradio', { name: 'Postcards', exact: true }).click();
-  await page.keyboard.press('Escape');
+  await chooseTheme(page, 'Postcards');
   await page.getByRole('button', { name: 'Watch', exact: true }).click();
   await expect(page.locator('.watch')).toBeVisible();
   const parts = await page.evaluate(() => window.__recherishWatch?.chapterTimes ?? []);

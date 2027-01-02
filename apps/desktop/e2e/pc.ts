@@ -64,6 +64,9 @@ export async function onMadeUpPC(
     away?: Away;
     /** So many photos are in the first box. */
     photos?: number;
+    /** Whom the first box is for, when not Emma, and the activities in its stages, by their ids. */
+    name?: string;
+    activities?: string[];
     /** Simple answers to anything else it is asked. */
     other?: Record<string, unknown>;
   } = {},
@@ -77,9 +80,13 @@ export async function onMadeUpPC(
       now: '2026-12-22T21:00:00.000Z',
     });
     const assets = n === 1 ? photosOf(answers.photos ?? 0) : [];
-    return assets.length ? buildStory({ ...empty, assets }) : empty;
+    if (!assets.length) return empty;
+    const built = buildStory({ ...empty, assets });
+    for (const [i, favoriteId] of (answers.activities ?? []).entries())
+      Object.assign(built.chapters[i] ?? {}, { favoriteId });
+    return built;
   };
-  const boxes = [box(1, 'Emma'), box(2, 'Jonas')].map((p) => ({
+  const boxes = [box(1, answers.name ?? 'Emma'), box(2, 'Jonas')].map((p) => ({
     id: p.projectId,
     title: p.meta.title,
     text: JSON.stringify(p),

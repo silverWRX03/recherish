@@ -131,6 +131,9 @@ const Shape = z.strictObject({
 /** One of a person's pieces has more on it, or `under` it. */
 const OwnShape = Shape.extend({ under: z.boolean().optional() });
 
+/** Flowers as they come out of a heavy book after years, a bunch or a single stem. They are drawn by the table. */
+const Pressed = z.enum(['bunch', 'fern', 'lavender', 'cosmos', 'forget-me-not', 'daisy']);
+
 /** A flat picture in shapes, bottom first: the guitar, a pencil. */
 export const Picture = z.strictObject({
   /** The picture's box: left, top, width, height, in its own units. */
@@ -148,6 +151,8 @@ export const Picture = z.strictObject({
     )
     .default({}),
   shapes: z.array(Shape).min(1).max(160),
+  /** One of these lies in its box instead, and the shapes are only what it is like. */
+  pressed: Pressed.optional(),
   /** For a picture of someone. A swimmer in a cap has none. */
   head: Head.optional(),
   /**
@@ -176,6 +181,8 @@ export const Drawing = z.strictObject({
     })
     .default({ kind: 'still', about: [200, 200], amount: 0, beats: 4 }),
   inside: Inside.optional(),
+  /** One of these lies there instead, from the start: nobody draws it. The strokes are only what it is like. */
+  pressed: Pressed.optional(),
   /** Where hands go: chalk is left there, a stroke's width wide. */
   chalked: z.array(Path).max(4).optional(),
   /**
@@ -586,7 +593,17 @@ export const FavoriteFile = z
     /** What happens as each part of the life begins: nothing more, or a throw of confetti. */
     chapterTurn: z.enum(['none', 'confetti']).default('none'),
     ground: z.strictObject({
-      surface: z.enum(['grass', 'boards', 'squares', 'paper', 'clay', 'water', 'plaster', 'map']),
+      surface: z.enum([
+        'grass',
+        'boards',
+        'squares',
+        'paper',
+        'clay',
+        'water',
+        'plaster',
+        'map',
+        'wood',
+      ]),
       /** The surface's own colors, light then dark. */
       colors: z.tuple([Color, Color]),
       /**
@@ -840,6 +857,8 @@ export const FavoriteFile = z
       size: z.number().min(1).max(3).default(1),
       /** It stands beside the photos, one word under another, instead of above them. */
       beside: z.boolean().default(false),
+      /** A part's title is written on a card that lies there: its paper, the words on it and what is under them. */
+      card: z.strictObject({ paper: Color, ink: Color, accent: Color }).optional(),
     }),
     pictures: z.record(Name, Picture).default({}),
     /** People with joints who stay in one place, by the name of the picture they are. */

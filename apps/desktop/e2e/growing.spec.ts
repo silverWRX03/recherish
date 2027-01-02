@@ -4,13 +4,12 @@
  */
 
 import { expect, type Page, test } from '@playwright/test';
-import { frameState, openStandInBox, pixelDiff, seek, settle } from './helpers.ts';
+import { chooseTheme, frameState, openStandInBox, pixelDiff, seek, settle } from './helpers.ts';
 
 /** When it happens, as the look on screen plays it. */
 async function watchThem(page: Page, look: string) {
   if (look !== 'Celebration') {
-    await page.getByRole('button', { name: 'Settings' }).click();
-    await page.getByRole('menuitemradio', { name: look }).click();
+    await chooseTheme(page, look);
   }
   await page.getByRole('button', { name: 'Watch', exact: true }).click();
   await expect(page.locator('.watch')).toBeVisible();

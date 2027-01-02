@@ -39,6 +39,23 @@ hundredth of their strength, and one of each kind of stroke, as large as it is, 
 | Football, Clay | 4, two of them 0.1 s | 4 or 5, each about 0.05 s |
 | Soccer, Watercolor | 3, two of them 0.1 s | 1 |
 
+## An activity that comes later in a life (2027-01-02)
+
+Since an activity can stand in one stage only (Decided #61), its ball is new to the card in the middle of the story. Whole stories were played from the
+start at full speed, 24 photos, each in a freshly started Edge: all at 143 or 144 pictures a second, and with one stop that is seen, as the camera comes
+to the field.
+
+| Longest job on the card on the way to the field, Family Table around it | Without | With |
+|---|---|---|
+| Soccer | 216 ms | none over 30 ms |
+| Basketball | 223 ms | 96 ms |
+| Dance | not measured | 77 ms |
+
+- **It was the shadow under the ball,** and only as it lies there: see-through, and painted in one go with the ball over it. A copy of the shadow by itself
+  changed nothing; the whole ball with its shadow did.
+- **The rest was the pattern on the ball.** A plain triangle in its place still left 92 ms; patches and lines as a football has them left nothing.
+- **In Remembrance** it went from 204 to 51 ms. **In Celebration** it stayed at some 90 ms: that one has another cause, which was not looked for.
+
 ## Something else that was seen
 
 With the processor at half its speed, swimming in Clay comes at about 65 pictures a second in its first 11 s, in 0.0.12 as now. That is steady work of our own

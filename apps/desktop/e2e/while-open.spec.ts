@@ -7,7 +7,7 @@ import { writeFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
 import type { Asset } from '@recherish/schema';
 import { madeUpPhotos } from '../e2e-app/photos.ts';
-import { BANNED, gear, openStandInBox, surfaceText } from './helpers.ts';
+import { BANNED, boxName, gear, openLid, openStandInBox, surfaceText } from './helpers.ts';
 import { askedFor, onMadeUpPC } from './pc.ts';
 
 const JONAS = '6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a42';
@@ -63,7 +63,7 @@ async function jonas(page: Page, photos = 0) {
   await onMadeUpPC(page, { other: ANSWERS, photos });
   await page.goto('/');
   await button(page, photos ? 'For Emma' : 'For Jonas').click();
-  await expect(page.locator('.box-name-title')).toBeVisible();
+  await expect(boxName(page)).toBeVisible();
 }
 
 test('dropped on a sheet of paper, they come in, and the sheet makes way for them', async ({
@@ -102,7 +102,7 @@ test('a song dropped on a sheet is one more song, and the sheet stays', async ({
 
 test('dropped on the lid, they wait for it, and it says so', async ({ page }) => {
   await jonas(page);
-  await page.locator('.box-name').click();
+  await openLid(page);
   await expect(button(page, 'Done')).toBeVisible();
   await drag(page, { held: 7 });
   await drag(page, { held: 8, sounds: 1 });
@@ -144,7 +144,7 @@ test('on the shelf: dropped while a new box gets its name, they are for that box
   await drag(page, { held: 7 });
   await expect(line(page)).toHaveText('They come in when the box opens.');
   await button(page, 'Open box').click();
-  await expect(page.locator('.box-name-title')).toHaveText('For Sam');
+  await expect(boxName(page)).toHaveText('For Sam');
   await expect(prints(page)).toHaveCount(1);
   expect(await times(page, 'bring_in')).toBe(0);
 });
@@ -163,11 +163,11 @@ test('on the shelf: without the new box, it says what to do with them', async ({
 test('on the shelf: a box dropped on a sheet of paper is brought in', async ({ page }) => {
   await onMadeUpPC(page, { other: { ...ANSWERS, bring_in: [JONAS] } });
   await page.goto('/');
-  await button(page, 'Settings').click();
+  await gear(page).click();
   await button(page, 'About').click();
   await expect(sheet(page)).toBeVisible();
   await drag(page, { held: 7 });
-  await expect(page.locator('.box-name-title')).toHaveText('For Jonas');
+  await expect(boxName(page)).toHaveText('For Jonas');
   await expect(sheet(page)).toHaveCount(0);
 });
 
@@ -195,7 +195,7 @@ test('on the shelf: a second box waits until the first one is copied', async ({ 
   await drag(page, { held: 8 });
   await expect(line(page)).toHaveText('That one comes next.');
   expect(await times(page, 'bring_in')).toBe(1);
-  await expect(page.locator('.box-name-title')).toHaveText('For Jonas');
+  await expect(boxName(page)).toHaveText('For Jonas');
   await expect.poll(() => times(page, 'bring_in')).toBe(2);
 });
 
@@ -204,7 +204,7 @@ test('a real file let go of on the lid comes in once it is on', async ({ page },
   const before = await prints(page).count();
   const file = info.outputPath('IMG_0001.png');
   writeFileSync(file, madeUpPhotos(1)[0]?.buffer as Buffer);
-  await page.locator('.box-name').click();
+  await openLid(page);
   await expect(button(page, 'Done')).toBeVisible();
   const hand = await page.context().newCDPSession(page);
   const data = { items: [], files: [file], dragOperationsMask: 1 };

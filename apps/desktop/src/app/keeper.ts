@@ -19,6 +19,25 @@ export interface SoundOf {
   louder?: number;
 }
 
+/** A photo or movie that the story shows, by its file's name, and of a movie the part that plays. */
+export interface ShownFile {
+  name: string;
+  part?: MoviePart;
+  /** A movie that doesn't play: only its still is seen. */
+  still?: true;
+}
+
+/** What came of copying into the box what its story shows. */
+export interface CopiedIn {
+  /**
+   * `no-room`: this PC would be too full, and whatever isn't in the box still plays from where it lies. `stopped`: the
+   * box was thrown away, or this was asked for again meanwhile.
+   */
+  ended: 'done' | 'no-room' | 'stopped';
+  /** The ids of those the story shows that are neither in the box nor where they lay. */
+  nowhere: string[];
+}
+
 /** A file to play for a home movie, and how far into the movie it goes. */
 export interface MovieCopy extends MovieFile {
   endSec: number;
@@ -115,8 +134,17 @@ export interface Keeper {
    * Null when it can't be had. `anyway`: what was given before didn't play after all.
    */
   sound(id: string, sound: SoundOf, anyway: boolean): Promise<string | null>;
-  /** Makes a photo's or movie's small copies again. False when the page has to do it. */
-  makeCopiesAgain(id: string, name: string): Promise<boolean>;
+  /**
+   * Makes a photo's or movie's small copies: the two the table needs, or with `large` the largest too. False when the
+   * page has to do it. `nowhere`: there is nothing to make them from, as its folder was moved or this is another PC.
+   */
+  makeCopiesAgain(id: string, name: string, large: boolean): Promise<boolean | 'nowhere'>;
+  /**
+   * Copies what the story shows into the box, behind everything else: photos stay where they lie until then. With
+   * `all` the rest of the box goes in too. Answered when it is over, which may take long. Asked again for the same box
+   * it begins anew, and the one before is over.
+   */
+  keepShown(id: string, shown: ShownFile[], all: boolean): Promise<CopiedIn>;
   putSmallCopy(id: string, name: string, data: Blob): Promise<void>;
   /** The same for a small copy. Null when it has to be made again. */
   smallCopy(id: string, name: string): Promise<string | null>;

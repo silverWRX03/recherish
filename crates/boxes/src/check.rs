@@ -52,7 +52,7 @@ pub(crate) struct Meta {
 pub(crate) struct Asset {
     #[serde(rename = "type")]
     pub kind: String,
-    path: String,
+    pub path: String,
 }
 
 #[derive(Deserialize)]

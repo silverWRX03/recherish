@@ -3,7 +3,7 @@
  * story, a thread for each of the two goes along it, and at the end their names glow in the dusk.
  */
 import { expect, type Page } from '@playwright/test';
-import { BANNED, sameAgain, seek, settle, surfaceText, test } from './helpers.ts';
+import { BANNED, chooseTheme, sameAgain, seek, settle, surfaceText, test } from './helpers.ts';
 
 /** A made-up life on the table (apps/desktop/src/dev/standInLives.ts), and Watch on its first moment. */
 async function watchLife(page: Page, asked: string, photos: number, pick?: string) {
@@ -17,9 +17,7 @@ async function watchLife(page: Page, asked: string, photos: number, pick?: strin
   await expect(page.locator('.table')).toBeVisible();
   await expect(page.getByText('Adding photos…')).toBeHidden();
   if (pick) {
-    await page.getByRole('button', { name: 'Settings' }).click();
-    await page.getByRole('menuitemradio', { name: pick }).click();
-    await page.keyboard.press('Escape');
+    await chooseTheme(page, pick);
   }
   await page.getByRole('button', { name: 'Watch', exact: true }).click();
   await expect(page.locator('.watch .show')).toBeVisible();

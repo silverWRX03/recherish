@@ -11,6 +11,7 @@ mod common;
 use std::collections::HashSet;
 use std::io::Write;
 use std::sync::Mutex;
+use std::sync::atomic::Ordering::Relaxed;
 use std::time::{Duration, Instant};
 
 use common::*;
@@ -141,4 +142,70 @@ fn a_folder_to_give_away() {
         whole / 1_000_000,
         *given.lock().unwrap() / 1_000_000,
     );
+}
+
+/// How long a folder of a family's size takes, and how much room, copied in and where it lies; and then what the
+/// keepsake shows of it, 300 photos. `RECHERISH_MANY` is a folder of made-up photos; the box and the small copies are
+/// made beside it, and are gone afterwards.
+#[test]
+#[ignore = "measures this PC"]
+fn a_large_folder() {
+    let root = std::path::PathBuf::from(std::env::var_os("RECHERISH_MANY").expect("a folder"));
+    let megabytes = |folder: &std::path::Path| -> u64 {
+        let files = std::fs::read_dir(folder).into_iter().flatten().flatten();
+        files.map(|f| f.metadata().unwrap().len()).sum::<u64>() / 1_000_000
+    };
+    for copy_in in [true, false] {
+        let out = tempfile::TempDir::new_in(root.parent().unwrap()).unwrap();
+        let (places, known) = (places(&out), HashSet::new());
+        let begun = Instant::now();
+        let found = look(std::slice::from_ref(&root), &Pc, &Stop::default());
+        let adding = |known| Adding {
+            helper: &NoHelper,
+            copy_in,
+            ..adding(&places, known)
+        };
+        let result = adding(&known).add(&found, &Stop::default(), &quiet);
+        let took = begun.elapsed();
+        assert_eq!(result.assets.len(), found.files.len());
+        let there: u64 = found.files.iter().map(|f| f.bytes).sum();
+        println!(
+            "copied in: {copy_in}. {} photos, {} MB: added in {took:.1?}; {} MB in the box, {} MB of small copies",
+            found.files.len(),
+            there / 1_000_000,
+            megabytes(&places.originals),
+            megabytes(&places.cache),
+        );
+        let begun = Instant::now();
+        let known = result.assets.iter().map(|a| a.content_hash.clone());
+        let again = adding(&known.collect()).add(&found, &Stop::default(), &quiet);
+        assert_eq!(again.duplicates, found.files.len());
+        println!("the same folder again: {:.1?}", begun.elapsed());
+
+        let before = megabytes(&places.cache);
+        let shown: Vec<_> = result
+            .lies
+            .iter()
+            .step_by(result.lies.len() / 300)
+            .collect();
+        let begun = Instant::now();
+        let next = std::sync::atomic::AtomicUsize::new(0);
+        std::thread::scope(|all| {
+            for _ in 0..std::thread::available_parallelism().unwrap().get() / 2 {
+                all.spawn(|| {
+                    while let Some(lies) = shown.get(next.fetch_add(1, Relaxed)) {
+                        let (file, name) = (&lies.pieces[0].path, lies.asset() + ".jpg");
+                        copies_again(file, &name, &places.cache, Sizes::All, &NoHelper, &Pc)
+                            .unwrap();
+                    }
+                });
+            }
+        });
+        println!(
+            "the large copies of {}: {:.1?}, {} MB more",
+            shown.len(),
+            begun.elapsed(),
+            megabytes(&places.cache) - before
+        );
+    }
 }

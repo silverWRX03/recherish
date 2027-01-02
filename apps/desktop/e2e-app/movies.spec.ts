@@ -5,7 +5,7 @@
 import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, type Page } from '@playwright/test';
-import { visiblePoint } from '../e2e/helpers.ts';
+import { openLid, visiblePoint } from '../e2e/helpers.ts';
 import { added, drawn, emptyBox, files, openBox, prints, read, test } from './app.ts';
 import { film, HALVES, tape } from './films.ts';
 import { madeUpMovie, madeUpPhotos } from './photos.ts';
@@ -202,8 +202,7 @@ test('a torn movie is left out, and a box can go while its movies are copied', a
   });
   await expect(prints(page)).toHaveCount(3);
 
-  await page.getByRole('button', { name: 'For Emma' }).click();
-  await page.getByRole('button', { name: 'Throw away' }).click();
+  await (await openLid(page)).getByRole('button', { name: 'Throw away' }).click();
   await page.getByRole('button', { name: 'Throw away' }).click();
   await expect(page.getByRole('heading', { name: 'Your boxes' })).toBeVisible();
   await expect.poll(() => files(pc.home, 'Recherish')).not.toContain('Emma');

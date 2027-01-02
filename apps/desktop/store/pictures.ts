@@ -9,7 +9,7 @@
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { chromium, expect, type Page } from '@playwright/test';
-import { sameBox, seek } from '../e2e/helpers.ts';
+import { chooseTheme, gear, sameBox, seek } from '../e2e/helpers.ts';
 
 interface Picture {
   name: string;
@@ -17,10 +17,11 @@ interface Picture {
   says: string;
   /** The made-up box: what `?standins=` is asked for (`src/dev/standIns.ts`). */
   box: string;
+  /** A theme, by its name. */
   look?: string;
   /** Watch, held at this moment: seconds, or from the end when below zero. */
   at?: number;
-  /** Or something on the table: buttons to press, one after the other. */
+  /** Or something on the table: buttons to press, one after the other. "Settings" is the gear. */
   press?: string[];
 }
 
@@ -53,11 +54,7 @@ async function take(page: Page, it: Picture): Promise<void> {
   await page.goto(`${at}/?${it.box}&unmarked`);
   await expect(page.locator('.print--photo').first()).toBeVisible({ timeout: 90_000 });
   await expect(page.getByText('Adding photos…')).toBeHidden({ timeout: 90_000 });
-  if (it.look) {
-    await page.getByRole('button', { name: 'Look & songs, settings' }).click();
-    await page.getByRole('menuitemradio', { name: it.look, exact: true }).click();
-    await page.keyboard.press('Escape');
-  }
+  if (it.look) await chooseTheme(page, it.look);
   if (it.at !== undefined) {
     await page.getByRole('button', { name: 'Watch', exact: true }).click();
     await expect
@@ -69,7 +66,10 @@ async function take(page: Page, it: Picture): Promise<void> {
     if (!it.press) await page.addStyleTag({ content: '.player-button { visibility: hidden }' });
   }
   for (const name of it.press ?? [])
-    await page.getByRole('button', { name, exact: true }).first().click();
+    await (name === 'Settings'
+      ? gear(page)
+      : page.getByRole('button', { name, exact: true }).first()
+    ).click();
   await still(page);
   await page.screenshot({ path: join(resolve(into), `${it.name}.png`) });
   console.log(`${it.name}  ${it.says}`);

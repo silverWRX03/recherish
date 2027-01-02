@@ -4,7 +4,7 @@
  * evening, and jumped to it was whole. No count of what lies on the page shows that, only the picture.
  */
 import { expect, type Page, test } from '@playwright/test';
-import { sameBox, seek, watchDuration } from './helpers.ts';
+import { chooseTheme, sameBox, seek, watchDuration } from './helpers.ts';
 
 // As on a large screen: the more there is to draw, the sooner something goes missing.
 test.use({ viewport: { width: 1920, height: 1080 } });
@@ -58,9 +58,7 @@ for (const { look, name, box } of LOOKS) {
       .poll(() => page.locator('.print--photo').count(), { timeout: 90_000 })
       .toBeGreaterThanOrEqual(24);
     await expect(page.getByText('Adding photos…')).toBeHidden();
-    await page.getByRole('button', { name: 'Settings' }).click();
-    await page.getByRole('menuitemradio', { name, exact: true }).click();
-    await page.keyboard.press('Escape');
+    await chooseTheme(page, name);
     const watch = async () => {
       await page.getByRole('button', { name: 'Watch', exact: true }).click();
       await expect(page.locator('.watch .show')).toHaveAttribute('data-look', look);

@@ -7,7 +7,7 @@ use crate::add::{Helper, MEMORY};
 use crate::bare::bare_jpeg;
 use crate::gate::Gate;
 use crate::not_opened::Why;
-use crate::pictures::{GIVEN_EDGE, open};
+use crate::pictures::{GIVEN_EDGE, open, read_file};
 
 /// Presses photos to give away. Several may be asked for at once: big ones wait until there is memory.
 pub struct Giving {
@@ -30,8 +30,8 @@ impl Giving {
             let open = open(file, &self.gate, helper)?;
             let (width, height) = open.size();
             if width.max(height) <= GIVEN_EDGE {
-                let bytes = std::fs::read(file).map_err(|_| Why::Unreadable)?;
-                if let Some(bare) = bare_jpeg(&bytes) {
+                let bytes = read_file(file, u64::MAX).ok().flatten();
+                if let Some(bare) = bare_jpeg(&bytes.ok_or(Why::Unreadable)?) {
                     return Ok(bare);
                 }
             }

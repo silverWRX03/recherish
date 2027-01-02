@@ -1,14 +1,14 @@
 /**
- * The tiny picture beside each look in "Look & songs": moments of the show itself, taken from a box of stand-in photos
- * in Edge. `node scripts/look-pictures.ts` while the app runs at RECHERISH_PORT (5173). It is only run when a look has
- * changed, never in a build.
+ * The picture of each theme on the page it is picked from (`ui/Levels.tsx`): moments of the show itself, taken from a
+ * box of stand-in photos in Edge. `node scripts/look-pictures.ts` while the app runs at RECHERISH_PORT (5173), and with
+ * `--to=<folder>` to look at them first. It is only run when a theme has changed, never in a build.
  */
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from '@playwright/test';
 
-/** Three to a pixel of the menu, for the sharpest screens. */
-const [WIDE, HIGH] = [168, 102];
+/** More than two to a pixel of the page, for the sharpest screens. */
+const [WIDE, HIGH] = [480, 291];
 /** What the camera sees meanwhile, in the same shape. */
 const [W, H] = [1120, 680];
 /**
@@ -16,16 +16,18 @@ const [W, H] = [1120, 680];
  * parts of the whole. Nobody's name is to be read in it, and no birthday cake stands for Remembrance.
  */
 const MOMENTS: Record<string, { at: number; cut: [number, number, number] }> = {
-  'family-table': { at: -9, cut: [0.2, 0.14, 0.56] },
+  'family-table': { at: -9, cut: [0.02, 0.14, 0.56] },
   celebration: { at: -8, cut: [0.52, 0.06, 0.48] },
   party: { at: -7.6, cut: [0.5, 0.05, 0.5] },
-  'golden-hour': { at: 1, cut: [0, 0, 1] },
+  'golden-hour': { at: 0.35, cut: [0, 0, 1] },
   postcards: { at: 8.6, cut: [0, 0, 1] },
   remembrance: { at: 1, cut: [0.69, 0.1, 0.26] },
 };
 
 const port = Number(process.env.RECHERISH_PORT ?? 5173);
-const only = process.argv.slice(2);
+const asked = process.argv.slice(2);
+const to = asked.find((a) => a.startsWith('--to='))?.slice(5);
+const only = asked.filter((a) => !a.startsWith('--'));
 const browser = await chromium.launch({ channel: 'msedge', headless: true });
 for (const [id, { at, cut }] of Object.entries(MOMENTS)) {
   if (only.length && !only.includes(id)) continue;
@@ -46,7 +48,7 @@ for (const [id, { at, cut }] of Object.entries(MOMENTS)) {
   await page.goto(`http://localhost:${port}/?standins=24&loves=-&name=Jackson`);
   await page.waitForFunction(() => document.documentElement.dataset.standIns === 'there');
   await page.getByText('Adding photos…').waitFor({ state: 'hidden' });
-  await page.getByRole('button', { name: 'Look & songs, settings' }).click();
+  await page.locator('.box-name').click();
   await page.locator(`[data-look="${id}"]`).click();
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Watch', exact: true }).click();
@@ -69,11 +71,13 @@ for (const [id, { at, cut }] of Object.entries(MOMENTS)) {
       const pen = canvas.getContext('2d') as CanvasRenderingContext2D;
       pen.imageSmoothingQuality = 'high';
       pen.drawImage(image, 0, 0, wide, high);
-      return canvas.toDataURL('image/webp', 0.88).split(',')[1] ?? '';
+      return canvas.toDataURL('image/webp', 0.84).split(',')[1] ?? '';
     },
     [shot, WIDE, HIGH] as const,
   );
-  const file = join(import.meta.dirname, '..', 'themes', id, 'look.webp');
+  const file = to
+    ? join(to, `${id}.webp`)
+    : join(import.meta.dirname, '..', 'themes', id, 'look.webp');
   const bytes = Buffer.from(small, 'base64');
   writeFileSync(file, bytes);
   console.log(`${id} ${(bytes.length / 1000).toFixed(1)} kB`);

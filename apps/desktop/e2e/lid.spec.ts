@@ -1,5 +1,6 @@
 /** The lid of a new box, in any window and however a date is written. */
 import { expect, type Page, test } from '@playwright/test';
+import { openLid } from './helpers.ts';
 
 async function lid(page: Page) {
   await page.goto('/');
@@ -43,7 +44,7 @@ test('a year written in two figures is the one they mean', async ({ page }) => {
   await write();
   await page.keyboard.press('Enter');
   await expect(page.getByText('Tip your photos onto the table.')).toBeVisible();
-  await page.locator('.box-name').click();
+  await openLid(page);
   await expect(birthday).toHaveValue('2008-05-12');
 });
 

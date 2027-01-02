@@ -12,7 +12,7 @@ use std::ffi::OsString;
 use std::fs::{self, File};
 use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, SystemTime};
@@ -25,12 +25,16 @@ use tauri::{AppHandle, Manager, State};
 
 use crate::boxes_on_pc::{Answer, Boxes};
 use crate::diary;
+use crate::keeping::Reel;
+use crate::keepsakes::stem;
 
 /// How high they are, in dots.
 const SMALL: u32 = 160;
 const SHARP: u32 = 720;
 /// As much of a box's cache as they may take. A strip is a tenth of a megabyte.
 const ROOM: u64 = 100 << 20;
+/// One that is half written is there for a moment. After so long nobody is writing it any more.
+const HALF: Duration = Duration::from_secs(10 * 60);
 /// More than any strip has.
 const MOST: usize = 100;
 /// A disc is gone through once from its beginning, and leaves a picture for every so many thousandths.
@@ -143,23 +147,22 @@ impl Strips {
         ms: u32,
         stopped: &dyn Fn() -> bool,
     ) -> Option<PathBuf> {
-        // Asked for first, as it trusts no name.
-        let movie = library.original(id, asset).ok()?;
-        let (_, cache) = library.where_kept(id).ok()?;
-        let pictures = Pictures {
-            ffmpeg: self.ffmpeg.as_ref()?,
-            movie,
-            cache,
-            stopped,
-        };
-        let kept = pictures.cache.join(scene_name(&pictures.movie, ms));
-        if kept.exists() {
+        let name = scene_name(asset, ms);
+        if let Some(kept) = library.small_copy(id, &name).ok()? {
             return Some(kept);
         }
+        let pictures = Pictures {
+            ffmpeg: self.ffmpeg.as_ref()?,
+            // Asked for first, as it trusts no name.
+            reel: Reel::with(library, id, asset, &[ms]).ok()?,
+            id: stem(asset).to_owned(),
+            cache: library.cache_of(id).ok()?,
+            stopped,
+        };
         // One at a time: a box opened on another PC may want a whole row of them.
         let _turn = self.turn.lock().unwrap_or_else(PoisonError::into_inner);
         let made = self
-            .known(&pictures.movie, stopped)
+            .known(&pictures.reel.file, stopped)
             .and_then(|movie| pictures.of_scene(&movie, ms));
         match made {
             Ok(still) => Some(still),
@@ -189,15 +192,16 @@ impl Strips {
 /// The pictures of one movie, and where they are kept.
 struct Pictures<'a> {
     ffmpeg: &'a Ffmpeg,
-    movie: PathBuf,
+    /// The movie's name in the box, without its ending.
+    id: String,
+    reel: Reel,
     cache: PathBuf,
     stopped: &'a dyn Fn() -> bool,
 }
 
 impl Pictures<'_> {
     fn name(&self, ms: impl std::fmt::Display, tall: u32) -> String {
-        let id = self.movie.file_stem().unwrap_or_default();
-        format!("{}-strip-{tall}-{ms}.jpg", id.to_string_lossy())
+        format!("{}-strip-{tall}-{ms}.jpg", self.id)
     }
 
     /// The name of this one, if it is there. It has been wanted just now.
@@ -220,14 +224,16 @@ impl Pictures<'_> {
         for &ms in moments {
             match self.there(ms, SMALL) {
                 Some(name) => tell(ms, name),
-                None => missing.push(ms),
+                None if self.reel.has(ms) => missing.push(ms),
+                // Only a part of the movie is there.
+                None => {}
             }
         }
         if missing.is_empty() {
             return Ok(());
         }
         fs::create_dir_all(&self.cache).map_err(Failed::NotStarted)?;
-        let record = self.ffmpeg.record(&self.movie, self.stopped)?;
+        let record = self.ffmpeg.record(&self.reel.file, self.stopped)?;
         if record.kind == "mpeg" {
             return self.off_disc(&missing, tell);
         }
@@ -248,7 +254,7 @@ impl Pictures<'_> {
         let picture = picture.ok_or_else(|| Failed::Refused("no picture in it".to_owned()))?;
         // Whether it was filmed in half pictures can't be seen in one this small.
         let movie = Movie {
-            path: self.movie.clone(),
+            path: self.reel.file.clone(),
             record,
             picture,
             lines: Lines::AsSaid,
@@ -259,7 +265,7 @@ impl Pictures<'_> {
 
     /// The movie's picture at a moment, upright and in its own shape.
     fn one(&self, movie: &Movie, ms: u32, tall: u32) -> Result<String, Failed> {
-        let at = f64::from(ms) / 1000.0;
+        let at = f64::from(self.reel.at(ms)) / 1000.0;
         // Where the clock starts again, all of the movie up to there has to be read, but not looked at:
         // the next picture that is whole in itself is half a second away at most.
         let (skip, find, patience) = if movie.restarts {
@@ -294,7 +300,10 @@ impl Pictures<'_> {
             return Err(Failed::Refused("no picture there".to_owned()));
         }
         let name = self.name(ms, tall);
-        let half = self.cache.join(format!("{name}.tmp"));
+        // A strip and a scene may want the same moment at the same time.
+        static HALVES: AtomicU32 = AtomicU32::new(0);
+        let half = HALVES.fetch_add(1, Relaxed);
+        let half = self.cache.join(format!("{name}.{half}.tmp"));
         patiently(|| fs::write(&half, &jpeg))
             .and_then(|()| patiently(|| fs::rename(&half, self.cache.join(&name))))
             .map_err(Failed::NotStarted)?;
@@ -303,7 +312,7 @@ impl Pictures<'_> {
 
     /// The still a scene's print shows: the movie's picture at the moment the scene begins.
     fn of_scene(&self, movie: &Movie, ms: u32) -> Result<PathBuf, Failed> {
-        let kept = self.cache.join(scene_name(&self.movie, ms));
+        let kept = self.cache.join(scene_name(&self.id, ms));
         if kept.exists() {
             return Ok(kept);
         }
@@ -370,14 +379,14 @@ impl Pictures<'_> {
         if let Some(until) = until {
             how.extend(words(&format!(
                 "-ss {} -t {}",
-                sec(from),
+                sec(self.reel.at(from)),
                 sec(until - from)
             )));
         } else {
             // Only the pictures that are whole in themselves: a disc has two a second.
             how.extend(words("-skip_frame nokey"));
         }
-        how.extend(["-i".into(), file(&self.movie)]);
+        how.extend(["-i".into(), file(&self.reel.file)]);
         // The first picture of every step. A clock may say 4.9999 for 5. The names are thousandths, so the
         // clock is set to those before a moment is put on it: a movie's own would round it to a picture.
         let nth = |t: &str| format!("floor(({t}+0.0015)/{})", sec(step));
@@ -440,9 +449,8 @@ fn one_by_one(
 }
 
 /// What the still of a movie's scene that begins at this moment is called, among the box's small copies.
-fn scene_name(movie: &Path, ms: u32) -> String {
-    let id = movie.file_stem().unwrap_or_default();
-    format!("{}-scene-{ms}.jpg", id.to_string_lossy())
+fn scene_name(movie: &str, ms: u32) -> String {
+    format!("{}-scene-{ms}.jpg", stem(movie))
 }
 
 /// So many dots high, in its own shape and in a photo's colors.
@@ -476,10 +484,14 @@ fn make_room(cache: &Path, room: u64) -> io::Result<()> {
         if !name.contains("-strip-") {
             continue;
         }
-        if name.ends_with(".tmp") {
+        let Ok(about) = kept.metadata() else {
+            continue;
+        };
+        let written = about.modified()?;
+        if !name.ends_with(".tmp") {
+            all.push((written, about.len(), kept.path()));
+        } else if written.elapsed().is_ok_and(|ago| ago > HALF) {
             let _ = fs::remove_file(kept.path());
-        } else if let Ok(about) = kept.metadata() {
-            all.push((about.modified()?, about.len(), kept.path()));
         }
     }
     let mut takes: u64 = all.iter().map(|(_, size, _)| size).sum();
@@ -580,17 +592,16 @@ fn make(
     let gone = |why: boxes::Error| Failed::Refused(format!("{why:?}"));
     let ffmpeg = strips.ffmpeg.as_ref().ok_or(Failed::Stopped)?;
     let id = BoxId::parse(&making.box_id).map_err(gone)?;
-    // Asked for first, as it trusts no name.
-    let movie = library.original(id, asset).map_err(gone)?;
-    let (_, cache) = library.where_kept(id).map_err(gone)?;
+    let moments = &wanted.moments[..wanted.moments.len().min(MOST)];
     let stopped = || making.stop.load(Relaxed);
     let pictures = Pictures {
         ffmpeg,
-        movie,
-        cache,
+        // Asked for first, as it trusts no name.
+        reel: Reel::with_some(library, id, asset, moments).map_err(gone)?,
+        id: stem(asset).to_owned(),
+        cache: library.cache_of(id).map_err(gone)?,
         stopped: &stopped,
     };
-    let moments = &wanted.moments[..wanted.moments.len().min(MOST)];
     let made = if wanted.sharp {
         sharp(strips, &pictures, moments, tell)
     } else {
@@ -614,8 +625,9 @@ fn sharp(
     for &at in moments {
         let name = match pictures.there(at, SHARP) {
             Some(name) => name,
+            None if !pictures.reel.has(at) => continue,
             None => {
-                let movie = strips.known(&pictures.movie, pictures.stopped)?;
+                let movie = strips.known(&pictures.reel.file, pictures.stopped)?;
                 if movie.restarts {
                     // It would take as long as going through all of it. The small one has to do.
                     return Ok(());
@@ -633,6 +645,8 @@ mod tests {
     use std::fs::FileTimes;
     use std::os::windows::fs::OpenOptionsExt;
     use std::time::Instant;
+
+    use recherish_ffmpeg::Sounding;
 
     use super::*;
 
@@ -688,7 +702,8 @@ mod tests {
         fn pictures<'a>(&'a self, stopped: &'a dyn Fn() -> bool) -> Pictures<'a> {
             Pictures {
                 ffmpeg: &self.ffmpeg,
-                movie: self.movie.clone(),
+                id: self.movie.file_stem().unwrap().to_string_lossy().into(),
+                reel: Reel::whole(self.movie.clone()),
                 cache: self.cache.clone(),
                 stopped,
             }
@@ -738,6 +753,37 @@ mod tests {
 
     const OLD: &str = "-c:v mpeg4 -q:v 3 -g 250";
     const DISC: &str = "-c:v mpeg2video -q:v 3 -g 12 -f vob";
+
+    #[test]
+    fn from_a_part_of_a_movie_each_picture_is_of_its_own_moment() {
+        let Some(tape) = Tape::of(40, "320x240", "a.avi", OLD) else {
+            return;
+        };
+        let part = tape.temp.path().join("part.mp4");
+        let whole = tape.ffmpeg.look(&tape.movie, &|| false).unwrap();
+        let sounding = Sounding::AsItIs;
+        tape.ffmpeg
+            .copy(&whole, Some(&(10.0..30.0)), sounding, &part, &|| false)
+            .unwrap();
+        // Gone through once, and looked into moment by moment.
+        for wanted in [
+            vec![5500, 10_500, 15_500, 20_500, 25_500, 30_500],
+            vec![25_500, 12_500],
+        ] {
+            let mut pictures = tape.pictures(&|| false);
+            pictures.reel = Reel::part(part.clone(), 10_000, 30_000);
+            pictures.id = format!("of-{}", wanted.len());
+            let mut told = Vec::new();
+            let tell = &mut |at, name| told.push((at, name));
+            pictures.small(&wanted, tell).unwrap();
+            let (moments, names): (Vec<u32>, Vec<String>) = told.into_iter().unzip();
+            let mut there = wanted.clone();
+            there.retain(|ms| (10_000..=30_000).contains(ms));
+            assert_eq!(moments, there);
+            let seconds: Vec<u32> = there.iter().map(|ms| ms / 1000).collect();
+            assert_eq!(tape.seconds(&names), seconds);
+        }
+    }
 
     #[test]
     fn every_moment_gets_its_own_picture() {
@@ -876,6 +922,41 @@ mod tests {
     }
 
     #[test]
+    fn a_scene_gets_its_still_while_a_strip_of_it_is_made_and_cleared_up() {
+        let Some(tape) = Tape::of(12, "352x288", "a.avi", OLD) else {
+            return;
+        };
+        let movie = tape.ffmpeg.look(&tape.movie, &|| false).unwrap();
+        fs::create_dir_all(&tape.cache).unwrap();
+        let over = AtomicBool::new(false);
+        thread::scope(|s| {
+            s.spawn(|| {
+                while !over.load(Relaxed) {
+                    make_room(&tape.cache, ROOM).unwrap();
+                }
+            });
+            let made = [0, 1].map(|_| {
+                s.spawn(|| {
+                    let pictures = tape.pictures(&|| false);
+                    let all: Vec<_> = (1..11)
+                        .map(|n| {
+                            pictures
+                                .one(&movie, n * 1000, SHARP)
+                                .map_err(|e| format!("{e:?}"))
+                        })
+                        .collect();
+                    all
+                })
+            });
+            let made = made.map(|one| one.join().unwrap());
+            over.store(true, Relaxed);
+            for one in made.into_iter().flatten() {
+                one.unwrap();
+            }
+        });
+    }
+
+    #[test]
     fn a_movie_that_is_put_down_is_let_go_of_at_once() {
         for (name, kind) in [("a.mpg", DISC), ("a.avi", OLD)] {
             let Some(tape) = Tape::of(60, "720x576", name, kind) else {
@@ -940,7 +1021,9 @@ mod tests {
             ("a-strip-160-0.jpg", 30),
             ("b-strip-160-0.jpg", 20),
             ("c-strip-720-0.jpg", 10),
-            ("d-strip-160-0.jpg.tmp", 0),
+            ("d-strip-160-0.jpg.7.tmp", 3600),
+            // Somebody is writing this one just now.
+            ("e-strip-720-0.jpg.8.tmp", 0),
             ("a-1600.webp", 90),
             ("a-part-0-8000.mp4", 90),
         ] {
@@ -951,11 +1034,16 @@ mod tests {
             kept.set_times(FileTimes::new().set_modified(then)).unwrap();
         }
         make_room(temp.path(), 300).unwrap();
-        assert_eq!(there().len(), 5);
+        assert_eq!(there().len(), 6);
         make_room(temp.path(), 150).unwrap();
         assert_eq!(
             there(),
-            ["a-1600.webp", "a-part-0-8000.mp4", "c-strip-720-0.jpg"]
+            [
+                "a-1600.webp",
+                "a-part-0-8000.mp4",
+                "c-strip-720-0.jpg",
+                "e-strip-720-0.jpg.8.tmp"
+            ]
         );
     }
 }

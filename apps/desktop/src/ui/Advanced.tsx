@@ -6,11 +6,13 @@ import { useApp } from '../app/store.ts';
 
 /**
  * Settings → Advanced, the trapdoor (AGENTS.md): only in the app, closed until asked for. It holds the
- * folder new boxes go in (boxes made before a change stay where they are), and a report of what went
- * wrong and how smoothly stories played, for whoever helps them.
+ * folder new boxes go in (boxes made before a change stay where they are), whether a box gets every photo or only those of
+ * its keepsake, and a report of what went wrong and how smoothly stories played, for whoever helps them.
  */
 export function Advanced() {
   const setProblem = useApp((s) => s.setProblem);
+  const copyAll = useApp((s) => s.copyAll);
+  const setCopyAll = useApp((s) => s.setCopyAll);
   const [open, setOpen] = useState(false);
   const [folder, setFolder] = useState('');
   const [choosing, setChoosing] = useState(false);
@@ -84,6 +86,15 @@ export function Advanced() {
             onClick={() => void change()}
           >
             Change
+          </button>
+          <button
+            type="button"
+            role="menuitemcheckbox"
+            aria-checked={copyAll}
+            className="menu-item menu-item--check"
+            onClick={() => setCopyAll(!copyAll)}
+          >
+            Copy every photo in
           </button>
           <span className="menu-heading">When something isn’t right</span>
           <button type="button" className="menu-item" disabled={saving} onClick={() => void save()}>

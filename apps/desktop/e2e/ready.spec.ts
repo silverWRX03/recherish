@@ -10,6 +10,10 @@ import { grayPhoto, type MadeUpFile } from '../e2e-app/photos.ts';
 import { draw, type Recipe } from '../src/dev/madeUp.ts';
 import {
   BANNED,
+  boxName,
+  chooseTheme,
+  gear,
+  openLid,
   openStandInBox,
   SAYS,
   seek,
@@ -391,10 +395,10 @@ test('the lid is written again: the name put right, the chapters sorted, every n
     p.nodes.flatMap((n) => (n.back?.note ? [`${n.id}: ${n.back.note}`] : [])).sort();
   expect(notes(before).length).toBeGreaterThan(2);
 
-  await page.locator('.box-name').click();
+  await openLid(page);
   await expect(page.getByLabel('Who is it for?')).toHaveValue('Emma');
   await expect(page.getByLabel('Their birthday')).toHaveValue('2008-05-12');
-  await expect(page.getByRole('button', { name: 'Graduation' })).toHaveAttribute(
+  await expect(page.locator('.lid').getByRole('button', { name: 'Graduation' })).toHaveAttribute(
     'aria-pressed',
     'true',
   );
@@ -403,13 +407,13 @@ test('the lid is written again: the name put right, the chapters sorted, every n
   // Not now: nothing changes.
   await page.getByLabel('Who is it for?').fill('Someone else');
   await page.getByRole('button', { name: 'Not now' }).click();
-  await expect(page.locator('.box-name-title')).toHaveText('For Emma');
+  await expect(boxName(page)).toHaveText('For Emma');
 
-  await page.locator('.box-name').click();
+  await openLid(page);
   await page.getByLabel('Who is it for?').fill('Emmy and Jo');
   await page.getByLabel('Their birthday').fill('2003-05-12');
   await page.getByRole('button', { name: 'Done' }).click();
-  await expect(page.locator('.box-name-title')).toHaveText('For Emmy and Jo');
+  await expect(boxName(page)).toHaveText('For Emmy and Jo');
   // Nobody was taken before that birthday, so there is no such part any more; and they are 23 by now.
   await expect(page.locator('.pills button')).toHaveText([
     'Whole table',
@@ -428,7 +432,7 @@ test('the lid is written again: the name put right, the chapters sorted, every n
 
   // One step back.
   await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(page.locator('.box-name-title')).toHaveText('For Emma');
+  await expect(boxName(page)).toHaveText('For Emma');
   await expect(page.locator('.pills button').nth(1)).toHaveText('Before Emma');
 });
 
@@ -448,7 +452,7 @@ test('other words stand in the middle, and it is still for Emma', async ({ page 
     return long;
   };
   const name = await written();
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await gear(page).click();
   await page.getByRole('button', { name: 'Words in the middle' }).click();
   const words = page.getByLabel('In the middle');
   await expect(words).toBeFocused();
@@ -463,12 +467,12 @@ test('other words stand in the middle, and it is still for Emma', async ({ page 
   await expect(page.locator('.lid')).toHaveCount(0);
   expect((await saved(page)).reveal).toEqual(before.reveal);
 
-  await page.locator('.box-name').click();
+  await openLid(page);
   await expect(page.getByLabel('Who is it for?')).toBeFocused();
   await words.fill('  Class of  2026 ');
   await words.press('Enter');
   await expect.poll(async () => (await saved(page)).reveal.word).toBe('Class of 2026');
-  await expect(page.locator('.box-name-title')).toHaveText('For Emma');
+  await expect(boxName(page)).toHaveText('For Emma');
   await expect(page.locator('.pills button').nth(1)).toHaveText('Before Emma');
 
   expect(await written()).toBeGreaterThan(name * 1.3);
@@ -476,14 +480,14 @@ test('other words stand in the middle, and it is still for Emma', async ({ page 
   // One step back.
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect.poll(async () => (await saved(page)).reveal.word).toBeUndefined();
-  await page.locator('.box-name').click();
+  await openLid(page);
   await expect(words).toHaveValue('');
 });
 
 test('the keepsake opens with the words somebody picked or wrote', async ({ page }) => {
   await page.goto('/?standins=24&loves=golf');
   await expect(page.locator('.back-note').first()).toBeAttached({ timeout: 30_000 });
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await gear(page).click();
   await page.getByRole('button', { name: 'Words at the start' }).click();
   const words = page.getByLabel('At the start');
   await expect(words).toBeFocused();
@@ -499,11 +503,11 @@ test('the keepsake opens with the words somebody picked or wrote', async ({ page
   await expect.poll(opening).toBe('{Years} years of holes in one');
 
   // At a memorial nobody is offered a wink.
-  await page.locator('.box-name').click();
+  await openLid(page);
   await expect(words).toHaveValue('Eighteen years of holes in one');
-  await page.getByRole('button', { name: 'Memorial' }).click();
+  await page.locator('.lid').getByRole('button', { name: 'Memorial' }).click();
   await expect(page.getByRole('button', { name: 'of holes in one' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Graduation' }).click();
+  await page.locator('.lid').getByRole('button', { name: 'Graduation' }).click();
 
   await words.fill('  Look at  her go ');
   await words.press('Enter');
@@ -515,7 +519,7 @@ test('the keepsake opens with the words somebody picked or wrote', async ({ page
   await page.keyboard.press('Escape');
   await expect(page.locator('.watch')).toHaveCount(0);
 
-  await page.locator('.box-name').click();
+  await openLid(page);
   await words.fill('');
   await words.press('Enter');
   await expect.poll(opening).toBeUndefined();
@@ -524,7 +528,7 @@ test('the keepsake opens with the words somebody picked or wrote', async ({ page
 test('the lid says so when the line cannot write the words', async ({ page }) => {
   await page.goto('/?standins=24&loves=soccer');
   await expect(page.locator('.back-note').first()).toBeAttached({ timeout: 30_000 });
-  await page.locator('.box-name').click();
+  await openLid(page);
   const words = page.getByLabel('In the middle');
   const says = page.locator('#lid-words-hint');
   await words.fill('Go Tigers!');
@@ -546,7 +550,7 @@ test('the lid asks for the day that belongs to the occasion, and never mixes the
   const done = () => page.getByRole('button', { name: 'Done' }).click();
   const meta = async () => (await saved(page)).meta;
 
-  await page.locator('.box-name').click();
+  await openLid(page);
   await settle(page);
   const top = (await lid.boundingBox())?.y as number;
   const asks: [string, string[]][] = [
@@ -577,7 +581,7 @@ test('the lid asks for the day that belongs to the occasion, and never mixes the
   expect((await meta()).birthday).toBe('2008-05-12');
 
   // Nor is a wedding day a first day at work.
-  await page.locator('.box-name').click();
+  await openLid(page);
   await expect(page.getByLabel('Their wedding day')).toHaveValue('2012-06-16');
   await choose('Retirement');
   await expect(page.getByLabel('Their first day')).toHaveValue('');
@@ -602,7 +606,7 @@ test('the lid asks for the day that belongs to the occasion, and never mixes the
   await expect.poll(async () => (await meta()).until).toBe('2026-06-20');
 
   // And back to where it began: the birthday was there all along.
-  await page.locator('.box-name').click();
+  await openLid(page);
   await choose('Graduation');
   await expect(page.getByLabel('Their birthday')).toHaveValue('2008-05-12');
   await done();
@@ -613,7 +617,7 @@ test('the lid asks for the day that belongs to the occasion, and never mixes the
 test('another occasion brings its own look, unless one was chosen by hand', async ({ page }) => {
   await openStandInBox(page, 20);
   const lid = async (occasion: string) => {
-    await page.locator('.box-name').click();
+    await openLid(page);
     await page.getByRole('button', { name: occasion }).click();
     await page.getByRole('button', { name: 'Done' }).click();
   };
@@ -627,8 +631,7 @@ test('another occasion brings its own look, unless one was chosen by hand', asyn
     await lid(occasion);
     await expect.poll(async () => (await saved(page)).theme.themeId).toBe(look);
   }
-  await page.getByRole('button', { name: 'Settings' }).click();
-  await page.getByRole('menuitemradio', { name: 'Family Table' }).click();
+  await chooseTheme(page, 'Family Table');
   await lid('Birthday');
   await expect.poll(async () => (await saved(page)).meta.occasion).toBe('birthday');
   expect((await saved(page)).theme.themeId).toBe('family-table');
@@ -641,7 +644,7 @@ test('a box is thrown away only after it is asked for twice, and then it is all 
   const [id] = Object.keys((await shelf(page)).boxes) as [string];
   expect((await shelf(page)).copies).toContain(id);
 
-  await page.locator('.box-name').click();
+  await openLid(page);
   await page.getByRole('button', { name: 'Throw away' }).click();
   await expect(page.getByText('Throw this box away for good?')).toBeVisible();
   expect(await surfaceText(page)).not.toMatch(BANNED);
@@ -656,7 +659,7 @@ test('a box is thrown away only after it is asked for twice, and then it is all 
   await pickUp(page, 2);
   await page.keyboard.type('Nearly lost.');
   await page.keyboard.press('Escape');
-  await page.locator('.box-name').click();
+  await openLid(page);
   await page.getByRole('button', { name: 'Throw away' }).click();
   await page.getByRole('button', { name: 'Throw away' }).click();
   await expect(page.getByRole('heading', { name: 'Your boxes' })).toBeVisible();

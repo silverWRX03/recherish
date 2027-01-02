@@ -4,6 +4,7 @@
  */
 import { join } from 'node:path';
 import { expect } from '@playwright/test';
+import { chooseLength } from '../e2e/helpers.ts';
 import { draw, type Step } from '../src/dev/madeUp.ts';
 import { added, emptyBox, prints, read, test } from './app.ts';
 import { grayPhoto, type MadeUpFile, takenAt } from './photos.ts';
@@ -70,8 +71,7 @@ test('a burst has one photo in the story, the sharpest, and blurry ones wait', a
   expect(of('floor').length).toBeLessThanOrEqual(1);
 
   // With time for everything, each moment is told, and a burst is still one.
-  await page.getByRole('button', { name: 'Look & songs' }).click();
-  await page.getByRole('menuitemradio', { name: 'About 5 minutes' }).click();
+  await chooseLength(page, 5);
   await expect.poll(() => told().length, { timeout: 30_000 }).toBe(50);
   expect(of('vault')).toEqual(['vault 7.png']);
   expect(of('floor')).toEqual(['floor 7.png']);

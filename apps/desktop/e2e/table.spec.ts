@@ -2,7 +2,16 @@
  * The table itself: photos tipped out into chapter piles, turned over, written on, and kept.
  */
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { gear, openStandInBox, settle, visiblePoint, whenSaved } from './helpers.ts';
+import {
+  closeLevels,
+  gear,
+  openLevels,
+  openStandInBox,
+  settle,
+  themeOn,
+  visiblePoint,
+  whenSaved,
+} from './helpers.ts';
 
 /** The saved box, read straight from the browser's private storage. */
 const savedBox = (page: Page) => whenSaved(page, () => readBox(page));
@@ -380,7 +389,7 @@ test('moving a photo by hand keeps it where it was put', async ({ page }) => {
 
 test('the photos can spell the name, and Watch opens on it', async ({ page }) => {
   await openStandInBox(page, 120);
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await gear(page).click();
   await page.getByRole('menuitemcheckbox', { name: 'Spell Emma' }).click();
   await expect.poll(async () => (await savedBox(page))?.reveal?.kind).toBe('name');
 
@@ -457,19 +466,17 @@ test('a photo put onto another pile joins that chapter', async ({ page }) => {
     .toBe(from.id);
 });
 
-test('choosing another look changes the keepsake, never the table', async ({ page }) => {
+test('choosing another theme changes the keepsake, never the table', async ({ page }) => {
   await openStandInBox(page, 60);
   const before = await savedBox(page);
-  // A graduation box starts in the Celebration look.
+  // A graduation box starts in the theme Celebration.
   expect(before?.theme.themeId).toBe('celebration');
 
-  await page.getByRole('button', { name: 'Settings' }).click();
-  await expect(page.getByRole('menuitemradio', { name: 'Celebration' })).toHaveAttribute(
-    'aria-checked',
-    'true',
-  );
-  await page.getByRole('menuitemradio', { name: 'Family Table' }).click();
+  await openLevels(page);
+  await expect(themeOn(page, 'celebration')).toHaveAttribute('aria-pressed', 'true');
+  await themeOn(page, 'family-table').click();
   await expect.poll(async () => (await savedBox(page))?.theme.themeId).toBe('family-table');
+  await closeLevels(page);
 
   // The table is just as it was: every photo, note and chapter where it lay.
   const after = await savedBox(page);

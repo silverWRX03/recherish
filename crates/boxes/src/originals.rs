@@ -45,12 +45,17 @@ pub struct Original {
 
 /// A box's folder for its originals, made if it isn't there yet.
 pub(crate) fn make_folder(home: &Path) -> Result<PathBuf> {
+    make_folder_for(home, FOLDER)
+}
+
+/// The same for another of our folders in a box.
+pub(crate) fn make_folder_for(home: &Path, parts: [&str; 2]) -> Result<PathBuf> {
     let mut folder = home.to_owned();
-    for part in FOLDER {
+    for part in parts {
         folder.push(part);
         match fs::create_dir(&folder) {
             Err(e) if e.kind() != io::ErrorKind::AlreadyExists => {
-                return Err(e).doing("making a folder for the originals");
+                return Err(e).doing("making a folder in the box");
             }
             _ if !is_real_folder(&folder) => return Err(Error::Link),
             _ => {}
@@ -62,8 +67,12 @@ pub(crate) fn make_folder(home: &Path) -> Result<PathBuf> {
 impl Incoming {
     /// `home` is the box's folder.
     pub(crate) fn begin(disk: &Disk, home: &Path) -> Result<Self> {
-        let folder = make_folder(home)?;
-        let part = folder.join(format!("{PREFIX}{}{SUFFIX}", Uuid::new_v4()));
+        Self::in_folder(disk, make_folder(home)?)
+    }
+
+    /// Into a folder that is there already.
+    pub(crate) fn in_folder(disk: &Disk, folder: PathBuf) -> Result<Self> {
+        let part = folder.join(passing_name());
         let file = OpenOptions::new()
             .write(true)
             .create_new(true)
@@ -127,6 +136,11 @@ impl Incoming {
             already_there,
         })
     }
+}
+
+/// What a file is called until it is whole. [`is_leftover`] knows it again.
+pub(crate) fn passing_name() -> String {
+    format!("{PREFIX}{}{SUFFIX}", Uuid::new_v4())
 }
 
 pub(crate) fn hex(hash: &[u8]) -> String {

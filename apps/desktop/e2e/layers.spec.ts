@@ -9,7 +9,7 @@
  * docs/measurements/looks-on-the-card.md. The other tests here always run.
  */
 import { type Browser, expect, type Page, test } from '@playwright/test';
-import { pixelDiff, sameBox, seek, watchDuration } from './helpers.ts';
+import { chooseTheme, pixelDiff, sameBox, seek, watchDuration } from './helpers.ts';
 
 // As on a TV: the larger the picture, the more there is to keep.
 test.use({ viewport: { width: 1920, height: 1080 } });
@@ -21,9 +21,7 @@ async function play(page: Page, asked: string, look?: string) {
   await expect(page.locator('.print--photo').first()).toBeVisible({ timeout: 90_000 });
   await expect(page.getByText('Adding photos…')).toBeHidden({ timeout: 90_000 });
   if (look) {
-    await page.getByRole('button', { name: 'Settings' }).click();
-    await page.getByRole('menuitemradio', { name: look, exact: true }).click();
-    await page.keyboard.press('Escape');
+    await chooseTheme(page, look);
   }
   await page.getByRole('button', { name: 'Watch', exact: true }).click();
   // Not a photo: on a trip the map opens first, and the first photo comes after fifteen seconds.

@@ -100,12 +100,17 @@ fn a_photo_half_added_when_the_pc_stopped_is_swept_away() {
 #[test]
 fn the_folder_for_photos_is_there_when_it_is_asked_for() {
     let room = a_room();
-    let (originals, cache) = room.library.folders(id(EMMA)).unwrap();
-    assert_eq!(originals, room.boxes().join("Emma/media/originals"));
+    // Nothing is to go in yet: then it is only said where that would be.
+    let media = room.boxes().join("Emma/media");
+    let (asked, _) = room.library.folders(id(EMMA), false).unwrap();
+    assert!(!media.exists());
+    let (originals, cache) = room.library.folders(id(EMMA), true).unwrap();
+    assert_eq!(originals, media.join("originals"));
+    assert_eq!(asked, originals);
     assert!(originals.is_dir());
     assert!(!cache.starts_with(room.boxes().join("Emma")));
     assert!(matches!(
-        room.library.folders(BoxId::fresh()),
+        room.library.folders(BoxId::fresh(), true),
         Err(Error::NoSuchBox)
     ));
 }
@@ -165,6 +170,10 @@ fn a_box_with_a_link_for_a_folder_reads_and_writes_nothing_through_it() {
     ));
     let put = library.put_original(emma, &name(), &mut &b"a photo"[..]);
     assert!(matches!(put, Err(Error::Link)));
+    for to_copy in [true, false] {
+        let folders = library.folders(emma, to_copy);
+        assert!(matches!(folders, Err(Error::Link)));
+    }
     library.sweep();
     assert_eq!(names_in(&private), ["a1.jpg"]);
 }

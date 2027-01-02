@@ -6,7 +6,14 @@ import { type Project, parseProject } from '@recherish/schema';
 import { isTauri } from '@tauri-apps/api/core';
 import { fault } from './faults.ts';
 import { inBrowser } from './inBrowser.ts';
-import { type FoundMessage, KeepError, type Keeper, type Shelf } from './keeper.ts';
+import {
+  type CopiedIn,
+  type FoundMessage,
+  KeepError,
+  type Keeper,
+  type Shelf,
+  type ShownFile,
+} from './keeper.ts';
 import { onPC } from './onPC.ts';
 
 export { type BoxSummary, type Shelf, troubleOf } from './keeper.ts';
@@ -88,6 +95,12 @@ export const boxClosed = (id: string): Promise<void> => inTurn(id, () => keeper.
 export async function messagesFound(id: string): Promise<FoundMessage[]> {
   await saved(id);
   return keeper.messagesFound(id);
+}
+
+/** As `Keeper.keepShown`, once what was changed last is saved: the box's own file says what is in it. */
+export async function keepShown(id: string, shown: ShownFile[], all: boolean): Promise<CopiedIn> {
+  await saved(id);
+  return keeper.keepShown(id, shown, all);
 }
 
 export const {

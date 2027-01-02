@@ -72,7 +72,8 @@ Dance when she was small, soccer all through school, a guitar at sixteen. Each p
 - **The hand-off:** the ball rolls to rest at the edge, and the pick is lying there waiting. It takes the line
   on from that exact spot. Whatever was left behind stays there to be seen at the end.
 - The hand-off always falls between two letters, so the finished name reads as one line in several hands: an
-  E in chalk, an m in guitar strings.
+  E in chalk, an m in guitar strings. Since Decided #61 a name shorter than its stages has a wide letter drawn by two
+  of them, such as an m between its humps.
 - A part with nothing chosen uses the story's own favorite.
 - Each favorite needs at least one letter to draw. A name shorter than its favorites ("Jo" with three) can't
   show them all, so the part with the fewest photos joins its neighbor.

@@ -15,6 +15,7 @@ mod edge;
 mod files;
 mod film_room;
 mod filming;
+mod keeping;
 mod keepsakes;
 mod loudness;
 mod messages;
@@ -34,6 +35,7 @@ mod shutting_down;
 mod songs;
 mod starting;
 mod strip;
+mod turns;
 mod watches;
 mod window;
 
@@ -43,6 +45,7 @@ use tauri::{AppHandle, Manager};
 use adding::Hands;
 use boxes_on_pc::Boxes;
 use filming::Filming;
+use keeping::Keeping;
 use keepsakes::Saving;
 use loudness::Listening;
 use messages::Messages;
@@ -139,6 +142,7 @@ fn main() {
             loudness::beats,
             loudness::loudness,
             loudness::loudness_left,
+            keeping::keep_shown,
             strip::strip,
             strip::strip_left,
             strip::scene_still,
@@ -181,6 +185,7 @@ fn open(app: &AppHandle) -> tauri::Result<()> {
     app.manage(Hands::new(ffmpeg.clone()));
     app.manage(Filming::new(ffmpeg.clone()));
     app.manage(Listening::new(ffmpeg.clone()));
+    app.manage(Keeping::new(ffmpeg.clone()));
     app.manage(Strips::new(ffmpeg.clone()));
     app.manage(Messages::new(ffmpeg.clone()));
     app.manage(Movies::new(ffmpeg));

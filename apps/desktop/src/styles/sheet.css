@@ -37,6 +37,9 @@
 .sheet--wide {
   width: min(880px, 100%);
 }
+.sheet--all {
+  width: min(1180px, 100%);
+}
 .sheet-head {
   display: flex;
   flex-wrap: wrap;

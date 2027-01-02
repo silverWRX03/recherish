@@ -8,6 +8,7 @@ import type { Asset } from '@recherish/schema';
 import { Channel, convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { fileIn, inBrowser, names, originals, smallCopies } from './inBrowser.ts';
 import {
+  type CopiedIn,
   type FoundMessage,
   KeepError,
   type Keeper,
@@ -72,7 +73,8 @@ export const onPC: Keeper = {
     // A scan is shown from its working copy: Edge can't open the scan itself.
     const working = () => onPC.smallCopy(id, name.replace(/\.\w+$/, '-full.jpg'));
     let whole = await working();
-    if (!whole && /\.tiff?$/.test(name) && (await onPC.makeCopiesAgain(id, name))) {
+    if (!whole && /\.tiff?$/.test(name)) {
+      await onPC.makeCopiesAgain(id, name, true);
       whole = await working();
     }
     return whole ?? address(id, 'original', name);
@@ -112,13 +114,19 @@ export const onPC: Keeper = {
     const file = await ask<ToPlay | null>('sound_to_play', { id, shown, anyway });
     return file && `${address(id, file.kind, file.name)}${anyway ? '?again' : ''}`;
   },
-  async makeCopiesAgain(id, name) {
+  async makeCopiesAgain(id, name, large) {
     try {
-      await ask('make_copies_again', { id, name });
+      await ask('make_copies_again', { id, name, large });
       return true;
-    } catch {
-      return false;
+    } catch (err) {
+      return troubleOf(err) === 'gone' && 'nowhere';
     }
+  },
+  keepShown(id, files, all) {
+    const shown = files.map(({ name, part, still }) =>
+      part ? inThousandths({ name, ...part }) : { name, still },
+    );
+    return ask<CopiedIn>('keep_shown', { id, shown, all });
   },
   async putSmallCopy(id, name, data) {
     await ask('put_small_copy', await data.arrayBuffer(), { headers: { box: id, name } });

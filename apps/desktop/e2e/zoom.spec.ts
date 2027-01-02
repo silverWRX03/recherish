@@ -4,7 +4,7 @@
  * every picture. It was, thousands of pieces a second, and beside a playing movie the picture stuttered.
  */
 import { expect, type Page } from '@playwright/test';
-import { openStandInBox, test } from './helpers.ts';
+import { chooseTheme, openStandInBox, test } from './helpers.ts';
 
 const zoomOf = (page: Page) =>
   page.locator('.table').evaluate((el) => Number((el as HTMLElement).dataset.zoom));
@@ -94,9 +94,7 @@ for (const [look, loves] of [
     browser,
   }) => {
     await openStandInBox(page, 30, { movies: 1, ...(loves ? { loves } : {}) });
-    await page.getByRole('button', { name: 'Look & songs, settings' }).click();
-    await page.getByRole('menuitemradio', { name: look, exact: true }).click();
-    await page.keyboard.press('Escape');
+    await chooseTheme(page, look);
     await page.getByRole('button', { name: 'Watch', exact: true }).click();
     await page.waitForFunction(() => (window.__recherishWatch?.movies.length ?? 0) > 0);
     const from = await page.evaluate(() => window.__recherishWatch?.movies[0]?.start as number);

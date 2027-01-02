@@ -1,0 +1,536 @@
+/* Reason, theme and activities on one page (ui/Levels.tsx), and what stands for an activity (ui/Activity.tsx). */
+
+.button--line {
+  border: 1.5px solid rgba(35, 31, 27, 0.2);
+  background: transparent;
+}
+.button--line:hover {
+  border-color: rgba(35, 31, 27, 0.45);
+}
+.sheet-aside {
+  margin-right: auto;
+  margin-left: 8px;
+}
+.sheet--all .sheet-head {
+  align-items: center;
+  padding-right: 36px;
+}
+.sheet--all .sheet-title {
+  padding-top: 22px;
+  padding-right: 0;
+}
+.sheet--all .sheet-head > :last-child {
+  margin-top: 22px;
+}
+
+/* ---- The three levels: each inside the one before ------------------------------------------------- */
+
+.levels {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: level;
+}
+.level {
+  position: relative;
+  padding: 0 0 18px 46px;
+  counter-increment: level;
+}
+.level::before {
+  content: counter(level);
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 15px;
+  font-weight: 700;
+}
+.level:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 33px;
+  bottom: 5px;
+  left: 13px;
+  width: 2px;
+  background: rgba(35, 31, 27, 0.15);
+}
+.level h3 {
+  display: inline;
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 19px;
+  font-weight: 600;
+}
+.level-hint {
+  margin-left: 10px;
+  color: var(--ink-soft);
+  font-size: 14.5px;
+}
+.level-chips,
+.card-choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.level-chips {
+  margin-top: 8px;
+}
+.level-themes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(136px, 1fr));
+  gap: 12px;
+  /* A button has what is on it in its middle: the pictures stand in one line, however long the words are. */
+  align-items: start;
+  margin-top: 10px;
+}
+.theme {
+  position: relative;
+  padding: 0;
+  border: none;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.theme-picture,
+.stage-place {
+  display: block;
+  width: 100%;
+  border-radius: 10px;
+  box-shadow: 0 2px 7px rgba(35, 20, 8, 0.3);
+}
+.theme-picture {
+  aspect-ratio: 16 / 9.4;
+  object-fit: cover;
+}
+.theme[aria-pressed="true"] .theme-picture {
+  outline: 3.5px solid var(--sage);
+  outline-offset: 2px;
+}
+.theme b,
+.stage b {
+  display: block;
+  font-size: 15px;
+  font-weight: 650;
+}
+.theme b {
+  margin-top: 8px;
+}
+.theme small,
+.stage small {
+  display: block;
+  color: var(--ink-soft);
+  font-size: 12.5px;
+  line-height: 1.25;
+}
+.theme-suits {
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--sage);
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+/* Their life, from left to right. */
+.level-stages {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 14px 12px;
+  margin-top: 8px;
+}
+.stage {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-width: 260px;
+  padding: 0;
+  border: none;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.stage b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.stage small {
+  min-height: 1.25em;
+}
+.stage-place {
+  position: relative;
+  height: 112px;
+  margin-top: 6px;
+  overflow: hidden;
+}
+.stage-picture {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.theme:hover .theme-picture,
+.stage:hover .stage-place {
+  box-shadow: 0 4px 13px rgba(35, 20, 8, 0.42);
+}
+.stage--empty .stage-place::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(30, 18, 8, 0.1);
+}
+.stage-theme {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 1;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(255, 250, 243, 0.93);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+}
+.stage-does {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 36px;
+  margin-top: 7px;
+  padding: 4px 10px;
+  border: 1.5px solid transparent;
+  border-radius: 10px;
+  font-size: 14.5px;
+  font-weight: 650;
+  line-height: 1.15;
+}
+.stage-does i {
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-weight: 500;
+  font-style: normal;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.stage--empty .stage-does {
+  border: 1.5px dashed rgba(35, 31, 27, 0.4);
+}
+.stage--empty:hover .stage-does {
+  border-style: solid;
+  background: rgba(35, 31, 27, 0.05);
+}
+
+/* ---- What stands for an activity ------------------------------------------------------------------- */
+
+.sign {
+  flex: none;
+  width: 42px;
+  height: 42px;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 21;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.sign-fill {
+  fill: currentColor;
+  stroke: none;
+}
+.ground {
+  display: grid;
+  grid-template: 100% / 100%;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+}
+.ground > svg {
+  width: 88%;
+  height: 84%;
+  overflow: visible;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.28));
+}
+.ground > .sign,
+.ground > .jersey {
+  height: 62%;
+}
+
+/* ---- Every activity there is ------------------------------------------------------------------------ */
+
+.find {
+  width: min(300px, 100%);
+  padding: 10px 16px;
+  border: 1.5px solid rgba(35, 31, 27, 0.25);
+  border-radius: 999px;
+  background: #fffdf8;
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+}
+.activities {
+  /* As high as the window lets it be from the start: nothing jumps as they type. */
+  min-height: 70vh;
+  /* The tiles' own room lines their names up with the title. */
+  margin: 0 -12px 8px;
+}
+.activities > p {
+  margin: 14px 12px;
+}
+.activities h3 {
+  margin: 12px 12px 4px;
+  font-family: var(--serif);
+  font-size: 19px;
+  font-weight: 500;
+}
+.activities-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
+  gap: 4px;
+}
+/* Its drawing, with its name under it; the drawings in a row stand level. */
+.activity {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  height: 92px;
+  padding: 9px 4px 6px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  font-size: 13.5px;
+  line-height: 1.1;
+  text-align: center;
+  cursor: pointer;
+}
+.activity:hover {
+  background: rgba(35, 31, 27, 0.07);
+}
+
+/* ---- The one in a stage ----------------------------------------------------------------------------- */
+
+.card {
+  display: grid;
+  grid-template-columns: minmax(200px, 300px) minmax(0, 1fr);
+  gap: 34px;
+  padding: 8px 0 12px;
+}
+.card-picture {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  height: 330px;
+  overflow: hidden;
+  border-radius: 14px;
+  box-shadow: 0 3px 12px rgba(35, 20, 8, 0.33);
+}
+.card-row,
+.card-line {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+.card-row {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 22px;
+}
+.card-row legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-weight: 650;
+}
+.card-line {
+  display: flex;
+  /* Beside the first line of them, where a narrow window makes it two. */
+  align-items: flex-start;
+}
+.card-label {
+  flex: 0 0 84px;
+  line-height: 32px;
+  color: var(--ink-soft);
+  font-size: 14.5px;
+}
+.card .chip small {
+  color: var(--ink-soft);
+  font-size: 12.5px;
+}
+.swatch {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1.5px solid rgba(35, 31, 27, 0.25);
+  border-radius: 50%;
+  cursor: pointer;
+}
+.swatch:hover {
+  border-color: rgba(35, 31, 27, 0.6);
+}
+.swatch[aria-pressed="true"],
+.swatch--own {
+  outline: 3px solid var(--sage);
+  outline-offset: 2px;
+}
+.swatch--own {
+  width: 18px;
+  height: 18px;
+}
+.other-color {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 5px 12px;
+  border: 1.5px solid rgba(35, 31, 27, 0.22);
+  border-radius: 999px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.other-color:hover {
+  border-color: rgba(35, 31, 27, 0.5);
+}
+.other-color:focus-within {
+  outline: 2px solid var(--terracotta);
+  outline-offset: 2px;
+}
+.other-color input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+/* What it is made of: a little ball of each, and its name. */
+.stuff {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 13px 7px 8px;
+  border: 1.5px solid transparent;
+  border-radius: 999px;
+  font-size: 15px;
+  cursor: pointer;
+}
+.stuff:hover {
+  background: rgba(35, 31, 27, 0.06);
+}
+.stuff:has(:checked) {
+  border-color: var(--sage);
+  background: color-mix(in srgb, var(--sage) 14%, transparent);
+}
+.stuff:has(:focus-visible) {
+  outline: 2px solid var(--terracotta);
+  outline-offset: 2px;
+}
+/* The round thing to press is all of it, and not to be seen. */
+.stuff input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.stuff::before {
+  content: "";
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--terracotta);
+}
+.stuff--paper::before {
+  box-shadow: 1px 2px 2px rgba(35, 31, 27, 0.35);
+}
+.stuff--clay::before {
+  background: radial-gradient(circle at 34% 28%, #f0a685, var(--terracotta) 48%, #7d3519);
+  box-shadow: 1px 2px 3px rgba(35, 31, 27, 0.45);
+}
+.stuff--watercolor::before {
+  border-radius: 46% 54% 50% 50% / 54% 47% 53% 46%;
+  background:
+    radial-gradient(circle at 66% 30%, rgba(255, 248, 240, 0.75), transparent 34%),
+    radial-gradient(circle at 30% 72%, rgba(172, 74, 38, 0.5), transparent 46%), #e6a98e;
+  box-shadow: inset 0 0 0 1.5px rgba(176, 82, 46, 0.75);
+}
+/* As it really is: a leather ball with the sun on it. */
+.stuff--real::before {
+  background:
+    radial-gradient(circle at 32% 24%, #ffffff 0 7%, rgba(255, 255, 255, 0) 20%),
+    radial-gradient(circle at 74% 82%, rgba(255, 206, 160, 0.55), transparent 34%),
+    radial-gradient(circle at 36% 30%, #d9774f, #a8431f 52%, #4d1a0a 96%);
+  box-shadow: 3px 4px 4px rgba(35, 31, 27, 0.4);
+}
+
+/* On a laptop all three levels are seen at once, without scrolling. */
+@media (max-height: 790px) {
+  .sheet-over:has(.sheet--all) {
+    padding: 10px 24px;
+  }
+  .sheet--all .sheet-title {
+    padding-top: 14px;
+  }
+  .sheet--all .sheet-head > :last-child {
+    margin-top: 14px;
+  }
+  .sheet--all .sheet-body {
+    padding-top: 8px;
+    padding-bottom: 0;
+  }
+  .sheet--all .sheet-foot {
+    padding-block: 4px 12px;
+  }
+  .level {
+    padding-bottom: 10px;
+  }
+  .level-chips,
+  .level-themes {
+    margin-top: 6px;
+  }
+  .theme-picture {
+    aspect-ratio: 16 / 7;
+  }
+  .theme b {
+    margin-top: 5px;
+  }
+  .stage-place {
+    height: 82px;
+    margin-top: 3px;
+  }
+  .stage-does {
+    min-height: 32px;
+    margin-top: 5px;
+  }
+  .card-picture {
+    height: 270px;
+  }
+}
+
+/* A small window: one thing under the other. */
+@media (max-width: 760px) {
+  .card {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+  .card-picture {
+    position: static;
+    height: 180px;
+  }
+}

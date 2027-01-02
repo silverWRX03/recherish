@@ -156,6 +156,14 @@ export function dressed(fav: Favorite, dress: Dress | undefined): Favorite {
   return fav.real ? inReal(now, fav, fav.real, dress) : now;
 }
 
+/** The colors of the team it is dressed in. */
+const teamOf = ({ wears }: Favorite): string =>
+  (wears.team ?? []).map(([color]) => color?.slice(0, 7).toLowerCase()).join();
+
+/** Whether the second only goes on with what the first is: the same activity, in the same team's colors. */
+export const alike = (a: Favorite, b: Favorite): boolean =>
+  a === b || (a.id === b.id && teamOf(a) === teamOf(b));
+
 function inPaper(fav: Favorite, dress: Dress | undefined): Favorite {
   const { team, skin, hair } = fav.wears;
   const colors = team ? dress?.teams?.[fav.id] : undefined;

@@ -13,7 +13,7 @@ import { type Plays, type Sounding, toVideo, type Video } from '@recherish/keeps
 import { type Asset, type Loud, parseProject } from '@recherish/schema';
 import { favoritesOf, layoutKeepsake, THEMES, themeFor } from '@recherish/themes';
 import { gear } from '../e2e/helpers.ts';
-import { added, emptyBox, files, type HomePC, openBox, prints, test } from './app.ts';
+import { added, copiedIn, emptyBox, files, type HomePC, openBox, prints, test } from './app.ts';
 import { BEEP, brokenOff, COLORS, counted, ffmpeg, film, numberOf } from './films.ts';
 import { madeUpPhotos } from './photos.ts';
 
@@ -435,6 +435,7 @@ test('movies, messages, voices over the show and music are heard when and as lou
   await pc.drops(app, pc.puts('Pictures', [...madeUpPhotos(3), movie]));
   await expect(prints(app)).toHaveCount(4, { timeout: 90_000 });
   await added(app);
+  await copiedIn(pc, 4);
   await pc.close();
 
   // A message and a voice over the show, both far too quiet, and a song of their own, as they would be put in the box.

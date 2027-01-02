@@ -18,7 +18,7 @@ use std::thread;
 use std::time::Duration;
 
 use boxes::{BoxId, Library, patiently, patiently_for, safe_name, safely_there};
-use recherish_indexer::{Disk, Giving, Helper, Pc, Stop, thumb_name};
+use recherish_indexer::{Disk, Giving, Helper, Pc, Sizes, Stop, thumb_name};
 use serde::Deserialize;
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, State, WebviewWindow};
@@ -333,8 +333,7 @@ impl Filling<'_> {
                 let to = self.media.join(plain(file)?);
                 let well = || {
                     self.has_room(shown.at_most())?;
-                    self.library.original(self.id, &shown.name)?;
-                    Ok(())
+                    shown.is_there(self.library, self.id)
                 };
                 well()?;
                 let giver = Giver {
@@ -389,8 +388,8 @@ impl Filling<'_> {
         Ok(())
     }
 
-    /// The photo as it is given away. One that can't be opened any more is given as the small copy the
-    /// table shows: a photo a little soft is better than no keepsake.
+    /// The photo as it is given away. One that can't be opened any more, or isn't there any more, is given as the
+    /// largest small copy there is: a photo a little soft is better than no keepsake.
     fn photo(&self, name: &str, giving: &Giving, helper: &dyn Helper) -> Answer<Vec<u8>> {
         let (why, fact) = match self.library.original(self.id, name) {
             Ok(file) => match giving.photo(&file, helper) {
@@ -407,8 +406,7 @@ impl Filling<'_> {
             }
         };
         diary::note("a photo can't be given as it is", [fact]);
-        let small = thumb_name(stem(name), 1280);
-        let Some(copy) = self.library.small_copy(self.id, &small)? else {
+        let Some(copy) = self.small_there(name)? else {
             return Err(why);
         };
         eprintln!("{name} goes along small: {}", why.more);
@@ -422,13 +420,29 @@ impl Filling<'_> {
         if let Some(path) = library.small_copy(id, &copy)? {
             return Ok(path);
         }
-        copies_in_box(self.app, library, id, name)?;
-        let made = library.small_copy(id, &copy)?;
-        made.ok_or_else(|| Why::asked_wrong("a small copy that can't be made"))
+        let made = copies_in_box(self.app, library, id, name, Sizes::All);
+        match self.small_there(name)? {
+            Some(path) => Ok(path),
+            None => Err(made
+                .err()
+                .unwrap_or_else(|| Why::asked_wrong("a small copy that can't be made"))),
+        }
+    }
+
+    /// The largest small copy there is. The one that came in the box is a smaller one.
+    fn small_there(&self, name: &str) -> Answer<Option<PathBuf>> {
+        for size in [1280, 480] {
+            let copy = thumb_name(stem(name), size);
+            if let Some(path) = self.library.small_copy(self.id, &copy)? {
+                return Ok(Some(path));
+            }
+        }
+        Ok(None)
     }
 }
 
-fn stem(name: &str) -> &str {
+/// A file's name without its ending.
+pub fn stem(name: &str) -> &str {
     name.split_once('.').map_or(name, |(stem, _)| stem)
 }
 

@@ -3,7 +3,7 @@
  * for every picture, so whatever is out of sight is put away: but nothing that could be seen.
  */
 import { expect, type Page, test } from '@playwright/test';
-import { chooseLove, gear, openStandInBox, seek, watchDuration } from './helpers.ts';
+import { chooseActivity, chooseLength, openStandInBox, seek, watchDuration } from './helpers.ts';
 
 /** Of the line's pieces and the drawings beside it: how many are shown, and which of the others are in the picture. */
 const pieces = (page: Page) =>
@@ -26,10 +26,8 @@ test('of a long line only what is near the picture is on the page, and at the en
 }) => {
   test.setTimeout(240_000);
   await openStandInBox(page, 120);
-  await chooseLove(page, 'Guitar');
-  await gear(page).click();
-  await page.getByRole('menuitemradio', { name: 'About 15 minutes', exact: true }).click();
-  await page.keyboard.press('Escape');
+  await chooseActivity(page, 'Guitar');
+  await chooseLength(page, 15);
   await page.getByRole('button', { name: 'Watch', exact: true }).click();
   await expect(page.locator('.watch')).toBeVisible();
   const duration = await watchDuration(page);
