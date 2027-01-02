@@ -608,7 +608,7 @@ test('a keepsake folder in three styles has all it needs, and only the pictures 
   await expect(show).toHaveAttribute('data-made', 'clay');
   // Clay and the real thing are painted; what is cut from paper isn't.
   const painted = await page
-    .locator('.show-world .show-runner')
+    .locator('.show-world .show-runner:not(.show-readied)')
     .evaluateAll((all) => all.map((e) => e.querySelector('canvas') !== null));
   expect(new Set(painted.slice(0, 3))).toEqual(new Set([true, false]));
   expect(errors).toEqual([]);

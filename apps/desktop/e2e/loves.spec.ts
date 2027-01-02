@@ -352,7 +352,8 @@ test('each stage of their life can have its own, and it can all be undone', asyn
   await expect(page.locator('.show')).toHaveAttribute('data-surface', 'grass');
   await seek(page, duration - 0.5);
   await expect(page.locator('.show')).toHaveAttribute('data-surface', 'boards');
-  await expect(page.locator('.show-world .show-runner')).toHaveCount(2);
+  // Without the copies that lie in the very first picture, for the graphics card.
+  await expect(page.locator('.show-world .show-runner:not(.show-readied)')).toHaveCount(2);
   await page.keyboard.press('Escape');
 
   // One step for each stage it was put into, and there is none again.
