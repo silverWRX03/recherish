@@ -17,7 +17,7 @@ and a one-line reason (or write a full ADR as `NNNN-title.md` if the reasoning i
 | 7 | Windows-first (Tauri v2 + WebView2) | macOS at launch | One FFmpeg sidecar, no notarization cost yet; core stays portable |
 | 8 | Windows desktop only — no phone app, no phone-to-PC transfer (2026-12-20) | Mobile companion PWA with Wi-Fi sync | Never in the intended scope (added by an earlier AI draft); keeps v1 focused |
 | 9 | License: GNU GPL v3, GPL-3.0-or-later (2026-12-20) | Apache-2.0 / MIT | Recherish and every derivative stay free and open; no closed-source copies. Also allows libx264 and aubio |
-| 10 | Imported photos, videos and music are copied into the project folder (2026-12-20) | Pointing at original locations | The project is a self-contained box that survives moved or deleted folders and moves to another PC on a USB stick |
+| 10 | Imported photos, videos and music are copied into the project folder (2026-12-20) | Pointing at original locations | The project is a self-contained box that survives moved or deleted folders and moves to another PC on a USB stick. *(Changed by #62: a box copies only what its keepsake shows.)* |
 | 11 | Themes are a core feature: pre-made themes for every kind of moment (celebration, party, remembrance, ...), built so people can add their own later (2026-12-20) | One fixed look | Keepsakes range from joyful to grieving; one look can't fit both |
 | 12 | Starter themes for now: Family Table, Celebration, Party, Golden Hour, Postcards, Remembrance; Late Night becomes the app's dark appearance (2026-12-20) | The spec's 5 "starter looks" | Covers the common occasions from party to memorial; can grow later (see TH3) |
 | 13 | The app has one look of its own: a shoebox of old photos on the family table, making something for someone you love. Keepsake themes never change it (2026-12-20) | The app taking on each theme, or a generic editor look | The app should feel like the moment of making it; themes are for the room the keepsake is shown in. Brief: `docs/design/family-table.md` |
@@ -384,6 +384,7 @@ Decided #22.)
 *Decided 2026-12-22 (#29), as proposed in phase-2.md:* before copying, add up the files and their working copies and
 compare with the free room, keeping 2 GB spare; ask over 5 GB, stop before copying if they don't fit. The
 keepsake folder carries each movie cut to its part (milestone 2.6).
+*Changed 2027-01-01 (#62):* photos stay where they lie, so there is hardly anything left to ask about; only what the keepsake shows is copied.
 *Built in 2.6.* And photos in a keepsake folder leave behind what the camera wrote in them, above all where
 they were taken: a keepsake is handed to guests, and that is often the family's home. For now JPEG only.
 

@@ -47,8 +47,8 @@ Technical controls live only in **Settings → Advanced** (the "trapdoor") and t
 Recherish v1 is a Windows 10/11 desktop app. **There is no phone app, mobile PWA, or phone-to-PC sync.**
 Do not add one, plan one, or design features around one, even if older notes mention it. Recherish works
 from folders of photos, videos and music already on the PC (and the `.zip` files Google Photos and
-iCloud hand out), and copies what it imports into the project folder. It never signs in to Google or
-Apple in v1.
+iCloud hand out). Photos stay in their own folders, and the project folder gets a copy of those its keepsake
+shows (Decided #62). It never signs in to Google or Apple in v1.
 
 ## The feel — as important as any architecture rule
 

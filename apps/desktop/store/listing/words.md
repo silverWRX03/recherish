@@ -30,7 +30,7 @@ Recherish brings the two together, in an evening, for people who have never made
 
 Tip your photos and home movies onto the table. They are sorted into the years of a life. Turn one over and write on its back, as people used to, or leave a message in your own voice. Then press Watch.
 
-What you see isn't one photo after the other. It is one big picture that the camera travels across, from the first photo to the last, with the home movies playing in their places and music that ends when the story does. A look for the occasion, from a loud party to a quiet memorial, takes care of how it is laid out. And it can be built around what they love: a ball, a guitar, a horse, a pencil.
+What you see isn't one photo after the other. It is one big picture that the camera travels across, from the first photo to the last, with the home movies playing in their places and music that ends when the story does. A theme for the occasion, from a loud party to a quiet memorial, takes care of how it is laid out. And each part of their life can be drawn by what they loved then: a ball, a guitar, a horse, a pencil.
 
 When it is done, save it as a video for the TV: once through, or going on for about an hour at a party. Or save it as a folder that opens on a computer, and give it away on a stick.
 
@@ -41,10 +41,11 @@ Recherish is free, and it is free software: anyone may use it, share it and chan
 ## Features
 
 - Photos and home movies sorted into the years of a life by themselves
+- Your photos stay in their own folders; only what the keepsake shows is copied
 - Old camcorder tapes and discs that were copied to the PC play too
 - Notes on the backs of photos, and messages in your own voice
 - Talk over any part of the show, and the music makes room for you
-- Six looks, from a party to a remembrance
+- Six themes, from a party to a remembrance
 - Built around what they love: soccer, guitar, horses, piano, dance and more
 - Songs that come with it, or your own
 - A video for the TV, once through or for about an hour at a party

@@ -12,7 +12,7 @@ Then watch the camera drift from childhood toward an open horizon.
 
 - **A keepsake in an evening** — tip folders of photos and home movies onto the table. They are sorted into the years of a life, and "Watch" plays the story. No AI needed.
 - **A look for every moment** — six of them, from a lively party to a gentle remembrance, and 14 free-to-share songs for any of them, or your own.
-- **Built around what they love** — a ball, a guitar, a horse, a pencil: 21 favorites the story can be drawn by.
+- **Built around what they love** — a ball, a guitar, a horse, a pencil: 53 favorites the story can be drawn by, each in the stage of life it belongs to.
 - **Not a slideshow** — the camera zooms across one big table of photos and home movies. A name can turn out to be made of photos, or the whole story can turn out to be the dot of the i.
 - **Home movies too** — old tapes, camcorder clips and phone videos play right inside the keepsake, with their own sound.
 - **Back of the photo** — every print can hold a handwritten-feel note and a recorded voice message, and you can talk over any part of the show.
@@ -28,7 +28,7 @@ Occasions: graduation, anniversary, retirement, memorial, milestone birthday, fa
 - **Made at the family table.** The app feels like going through a shoebox of old photos to make something for someone you love.
 - **Made for the weight of the moment.** Every theme fits its occasion — joyful for a party, gentle for a memorial — and nothing looks generic.
 - **Local-first.** Your photos never leave your computer. No accounts, no cloud storage ([privacy](PRIVACY.md)).
-- **Your originals are never touched.** Photos are copied into the project; every edit is stored as a recipe, not baked into files.
+- **Your originals are never touched.** Photos stay in their own folders, and a box copies only those its keepsake shows; every edit is stored as a recipe, not baked into files.
 - **Built for parents, not editors.** No timelines, no codecs, no settings walls.
 - **Keepsakes that outlast the app.** Plain MP4, photo and web files that still play in 20 years.
 - **Your keepsake, not ours.** No ads, no tracking, and Recherish's name never appears in anything you make. If people love it, they'll ask.

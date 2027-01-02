@@ -6,6 +6,9 @@ Everything. Recherish works on your PC, with files on your PC.
   nothing. It doesn't go on the internet at all, not even to look for a newer version.
 - **Your boxes are ordinary folders** in `Recherish` in your user folder, or wherever you chose to keep them. Removing the
   program leaves them where they are. To delete one for good, throw the box away and empty the Recycle Bin.
+- **Your photos stay in the folders they are in.** A box gets a copy of those its keepsake shows, and a small picture of the
+  others. Which folder each one is in, Recherish writes down for itself on this PC, and never in the box: a box you give
+  away says nothing about your PC.
 - **The microphone** is only on while you leave a message, after you have pressed the button for it.
 - **When something breaks**, the app writes down for itself what it was and when, in its own folder: never a name, a file's
   name, a place or a word of yours. "Save report" in Settings → Advanced puts that on your desktop as a text file. It is
