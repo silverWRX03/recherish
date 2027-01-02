@@ -75,9 +75,14 @@ impl Cleared {
     }
 }
 
-/// A folder's one real name: not a short one ("JOHNDO~1"), nor that of a link or a letter that stands for it.
+/// A folder's one real name: not a short one ("JOHNDO~1"), nor that of a link or a letter that stands for it. Only
+/// what is there can be asked for it: of one that isn't, the nearest folder it would be in.
 fn real(folder: &Path) -> PathBuf {
-    plain(&fs::canonicalize(folder).unwrap_or_else(|_| folder.to_owned()))
+    let there = |up: &Path| fs::canonicalize(up).ok();
+    let known = folder
+        .ancestors()
+        .find_map(|up| Some(there(up)?.join(folder.strip_prefix(up).ok()?)));
+    plain(known.as_deref().unwrap_or(folder))
 }
 
 /// Only to compare: Windows takes large and small letters for the same, and has two ways to write a path.
@@ -131,6 +136,25 @@ mod tests {
             let file = Path::new(&folder).join("Pictures").join("a.jpg");
             cleared.next(file.parent().unwrap());
             assert!(!cleared.has(cleared.dropped.len() - 1, &file), "{home}");
+        }
+    }
+
+    #[test]
+    fn a_folder_is_known_by_its_short_name_too() {
+        let (Some(drive), Some(long)) = (env::var_os("SystemDrive"), env::var_os("ProgramFiles"))
+        else {
+            return;
+        };
+        let short = Path::new(&format!(r"{}\", drive.display())).join("PROGRA~1");
+        // Windows can be told to give none.
+        if !short.exists() {
+            return;
+        }
+        for inside in ["", "nobody has this"] {
+            let folder = short.join(inside);
+            let mut cleared = Cleared::new(vec![PathBuf::from(&long)]);
+            cleared.next(&folder);
+            assert!(cleared.has(0, &folder.join("a.jpg")), "{inside}");
         }
     }
 
