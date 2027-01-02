@@ -43,6 +43,16 @@ export function placeAt(places: readonly StoryPlace[], t: number): number {
   return at;
 }
 
+/**
+ * The part of the story it is in, by when the camera comes to each of them (NaN for one it never comes to); -1 before the
+ * first. At a part's card it is in that part already, though its first photo is still to come.
+ */
+export function partAt(partTimes: readonly number[], t: number): number {
+  let at = -1;
+  for (const [i, from] of partTimes.entries()) if (from <= t + 1e-3) at = i;
+  return at;
+}
+
 /** The print the story shows at a moment: on its way, the one it is nearer to. None on a card, or before and after. */
 export function printAt({ segments }: Timeline, t: number): string | undefined {
   const at = segments.findIndex((s) => t < s.start + s.dur - 1e-3);

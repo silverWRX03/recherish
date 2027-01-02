@@ -4,7 +4,7 @@
  * came and went in the last view. So in every look they are built at about the size they are seen.
  */
 import { expect, type Page, test } from '@playwright/test';
-import { openStandInBox, sameBox, seek, watchDuration } from './helpers.ts';
+import { chooseTheme, openStandInBox, sameBox, seek, watchDuration } from './helpers.ts';
 
 const LOOKS = [
   'Family Table',
@@ -18,9 +18,7 @@ const LOOKS = [
 for (const name of LOOKS) {
   test(`words are built as they are seen in the last view: ${name}`, async ({ page }) => {
     await openStandInBox(page, 24);
-    await page.getByRole('button', { name: 'Settings' }).click();
-    await page.getByRole('menuitemradio', { name, exact: true }).click();
-    await page.keyboard.press('Escape');
+    await chooseTheme(page, name);
     await page.getByRole('button', { name: 'Watch', exact: true }).click();
     await expect(page.locator('.watch')).toBeVisible();
     await seek(page, (await watchDuration(page)) - 1);
@@ -67,9 +65,7 @@ for (const name of ['Celebration', 'Golden Hour', 'Postcards']) {
     await page.setViewportSize({ width: 1280, height: 720 });
     await sameBox(page);
     await openStandInBox(page, 40);
-    await page.getByRole('button', { name: 'Settings' }).click();
-    await page.getByRole('menuitemradio', { name, exact: true }).click();
-    await page.keyboard.press('Escape');
+    await chooseTheme(page, name);
     await page.getByRole('button', { name: 'Watch', exact: true }).click();
     await expect(page.locator('.watch')).toBeVisible();
     const end = await watchDuration(page);
@@ -129,9 +125,7 @@ for (const loves of ['', 'loves=soccer']) {
     // The notes come when every photo is there.
     await expect(page.locator('.back-note').first()).toBeAttached({ timeout: 90_000 });
     await expect(page.getByText('Adding photos…')).toBeHidden({ timeout: 90_000 });
-    await page.getByRole('button', { name: 'Settings' }).click();
-    await page.getByRole('menuitemradio', { name: 'Celebration', exact: true }).click();
-    await page.keyboard.press('Escape');
+    await chooseTheme(page, 'Celebration');
     await page.getByRole('button', { name: 'Watch', exact: true }).click();
     await expect(page.locator('.watch')).toBeVisible();
     // What they love comes a moment after the photos.

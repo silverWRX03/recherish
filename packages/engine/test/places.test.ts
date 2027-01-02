@@ -1,6 +1,6 @@
 import { createProject, type Project, type Stop } from '@recherish/schema';
 import { describe, expect, it } from 'vitest';
-import { compile, placeAt, placesIn, printAt, staysAt } from '../src/index.ts';
+import { compile, partAt, placeAt, placesIn, printAt, staysAt } from '../src/index.ts';
 
 const BASE = createProject({
   projectId: '6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b',
@@ -166,5 +166,22 @@ describe('told anew while somebody watches', () => {
   it('goes to the one that is asked for, as when it is brought back', () => {
     const now = compile(told(['n1']));
     expect(staysAt(now, was, at(now, 'n4'), 'n1')).toBe(at(was, 'n1'));
+  });
+});
+
+describe('the part of the story it is in', () => {
+  it('begins as the camera comes to its card, before its first photo', () => {
+    const timeline = compile(told());
+    const { chapterTimes } = timeline;
+    const [first, second] = chapterTimes as [number, number];
+    const photo = placesIn(timeline).find((p) => p.chapter === 1 && p.nodeId) as { t: number };
+    expect(second).toBeLessThan(photo.t);
+    expect([second, photo.t].map((t) => partAt(chapterTimes, t))).toEqual([1, 1]);
+    expect(partAt(chapterTimes, second - 0.1)).toBe(0);
+    expect(partAt(chapterTimes, first - 0.1)).toBe(-1);
+  });
+
+  it('passes over one the camera never comes to', () => {
+    expect([1, 5, 9].map((t) => partAt([2, Number.NaN, 8], t))).toEqual([-1, 0, 2]);
   });
 });

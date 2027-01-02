@@ -7,7 +7,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { sheetsOf } from '../../../packages/themes/test/songSets.ts';
 import { wav } from '../../../scripts/songs/sound.ts';
 import { type StandIn, standIn, TONES } from '../../../scripts/songs/standIn.ts';
-import { BANNED, openStandInBox, seek, surfaceText } from './helpers.ts';
+import { about, BANNED, chooseTheme, gear, openStandInBox, seek, surfaceText } from './helpers.ts';
 
 const RATE = 8000;
 /** As faint as the other tests' tones: 50 dB down. */
@@ -64,7 +64,6 @@ async function withSongs(page: Page, all = SONGS): Promise<string[]> {
   return asked;
 }
 
-const settings = (page: Page) => page.getByRole('button', { name: 'Settings' });
 const music = (page: Page) => page.getByRole('group', { name: 'Music' });
 const line = (page: Page) => page.getByRole('status');
 
@@ -77,7 +76,7 @@ const inList = (page: Page, title: string) =>
   list(page).getByRole('button', { name: new RegExp(`^${title}`) });
 
 async function openList(page: Page) {
-  await settings(page).click();
+  await gear(page).click();
   await music(page).getByRole('button', { name: 'Choose songs' }).click();
   await expect(list(page)).toBeVisible();
   // It lies there before it knows which songs the story has room for, and counts them again then.
@@ -118,13 +117,6 @@ async function chosen(page: Page): Promise<string[]> {
   const songs = await numbered(page);
   await closeList(page);
   return songs;
-}
-
-async function chooseLook(page: Page, name: string) {
-  await settings(page).click();
-  const look = page.getByRole('group', { name: 'Look' }).getByRole('menuitemradio', { name });
-  await look.click();
-  await expect(look).toBeHidden();
 }
 
 const WARM = ['First Light', 'School Days', 'Porch Light'];
@@ -194,8 +186,8 @@ async function dropAll(page: Page, files: string[]) {
 test('while the app holds no songs, nothing says so and nothing is heard', async ({ page }) => {
   await withoutSongs(page);
   await openStandInBox(page, 12);
-  await settings(page).click();
-  await expect(page.getByRole('group', { name: 'Look' })).toBeVisible();
+  await gear(page).click();
+  await expect(about(page, 8)).toBeVisible();
   await expect(music(page)).toHaveCount(0);
   await page.keyboard.press('Escape');
   expect((await songsInWatch(page)).sounds).toEqual([]);
@@ -207,13 +199,13 @@ test('each look suggests its own songs, and what somebody picked stays, in their
 }) => {
   await withSongs(page, SHORT_SONGS);
   await openStandInBox(page, 40);
-  await chooseLook(page, 'Family Table');
-  await settings(page).click();
+  await chooseTheme(page, 'Family Table');
+  await gear(page).click();
   // One entry in the menu, whatever there is to choose from.
   await expect(music(page).getByRole('button')).toHaveText(['Choose songs']);
   await page.keyboard.press('Escape');
   expect(await chosen(page)).toEqual(WARM);
-  await chooseLook(page, 'Celebration');
+  await chooseTheme(page, 'Celebration');
   await openList(page);
   expect(await numbered(page)).toEqual(BRIGHT);
   await expect(way(page, 'Suggested')).toHaveAttribute('aria-pressed', 'true');
@@ -230,7 +222,7 @@ test('each look suggests its own songs, and what somebody picked stays, in their
   await expect(way(page, 'Suggested')).toHaveAttribute('aria-pressed', 'false');
   await expect(inList(page, 'First Light')).toHaveAttribute('aria-pressed', 'true');
   await closeList(page);
-  await chooseLook(page, 'Remembrance');
+  await chooseTheme(page, 'Remembrance');
   expect(await chosen(page)).toEqual(picked);
 
   // Each press was a step: the look, then the last song.
@@ -324,7 +316,7 @@ test('one song at a time can be listened to, and it stops when the list is put a
 test('the list works from the keyboard', async ({ page }) => {
   await withSongs(page);
   await openStandInBox(page, 12);
-  await settings(page).focus();
+  await gear(page).focus();
   await page.keyboard.press('Enter');
   await music(page).getByRole('button', { name: 'Choose songs' }).press('Enter');
   await expect(list(page)).toBeVisible();
@@ -344,7 +336,7 @@ test('press Watch, and there is music: light, then full, then quiet to the last 
 }) => {
   const asked = await withSongs(page);
   await openStandInBox(page, 60);
-  await chooseLook(page, 'Family Table');
+  await chooseTheme(page, 'Family Table');
   const { songs, duration } = await songsInWatch(page);
   const names = songs.map((s) => s.source).filter((s, i, all) => s !== all[i - 1]);
   expect(names).toEqual(['ours/one', 'ours/two', 'ours/three']);
@@ -376,7 +368,7 @@ test('a song of their own is dropped on the table, ends the story, and is taken 
 }, info) => {
   await withSongs(page, SHORT_SONGS);
   await openStandInBox(page, 60);
-  await chooseLook(page, 'Family Table');
+  await chooseTheme(page, 'Family Table');
   await openList(page);
   await way(page, 'No music').click();
   await closeList(page);
@@ -430,7 +422,7 @@ test('a song of their own is dropped on the table, ends the story, and is taken 
 test('several songs are dropped at once, and all of them come in', async ({ page }, info) => {
   await withSongs(page);
   await openStandInBox(page, 60);
-  await chooseLook(page, 'Family Table');
+  await chooseTheme(page, 'Family Table');
   await openList(page);
   await way(page, 'No music').click();
   await closeList(page);
@@ -453,7 +445,7 @@ test('a song of their own is chosen on the list, and what comes of it is said th
 }, info) => {
   await withSongs(page);
   await openStandInBox(page, 24);
-  await chooseLook(page, 'Family Table');
+  await chooseTheme(page, 'Family Table');
   await openList(page);
   const add = list(page).getByRole('button', { name: 'Add song' });
   const choose = async (...files: string[]) => {

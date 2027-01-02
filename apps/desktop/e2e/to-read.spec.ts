@@ -1,7 +1,7 @@
 /** The sheets there are to read: how to get the photos here, and who made this. */
 import { readFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
-import { BANNED, surfaceText } from './helpers.ts';
+import { BANNED, gear, surfaceText } from './helpers.ts';
 
 /** A box nobody has put anything in yet. */
 async function emptyBox(page: Page): Promise<void> {
@@ -20,7 +20,7 @@ for (const [name, title] of [
     await emptyBox(page);
     const sheet = page.getByRole('dialog', { name: title });
     const open = async () => {
-      await page.getByRole('button', { name: 'Settings' }).click();
+      await gear(page).click();
       await page.locator('.popover-panel').getByRole('button', { name }).click();
       await expect(sheet).toBeVisible();
       await expect(page.locator('.popover-panel')).toHaveCount(0);
@@ -59,8 +59,7 @@ test('the empty table says where to get the photos', async ({ page }) => {
 
 test('“About” says which version it is, and whose free code is inside', async ({ page }) => {
   await emptyBox(page);
-  const gear = page.getByRole('button', { name: 'Settings' });
-  await gear.click();
+  await gear(page).click();
   await page.getByRole('button', { name: 'About' }).click();
   const version = /^version = "(.+)"$/m.exec(readFileSync('Cargo.toml', 'utf8'))?.[1];
   expect(version).toBeTruthy();

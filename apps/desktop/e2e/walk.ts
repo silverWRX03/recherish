@@ -3,7 +3,17 @@
  * nothing over it, and no word cut off. For small screens, and for those that show everything larger.
  */
 import { expect, type Page } from '@playwright/test';
-import { gear, visiblePoint } from './helpers.ts';
+import {
+  addActivity,
+  backToLevels,
+  closeLevels,
+  gear,
+  levels,
+  openLevels,
+  SAYS,
+  stageOn,
+  visiblePoint,
+} from './helpers.ts';
 
 /** What doesn't fit, in words for whoever reads the test. `within`: what lies on top now. */
 export function whatIsAmiss(page: Page, within: string): Promise<string[]> {
@@ -98,14 +108,14 @@ export async function walk(
   await look('a new box', '.lid');
   await page.keyboard.press('Escape');
   await expect(page.locator('.lid')).toHaveCount(0);
-  await button('Settings').click();
+  await gear(page).click();
   await look('settings', '.popover-panel');
   const advanced = page.locator('.popover-panel').getByRole('button', { name: 'Advanced' });
   await advanced.click();
   await look('advanced', '.popover-panel');
   await button('Getting your photos').click();
   await sheet('getting your photos');
-  await button('Settings').click();
+  await gear(page).click();
   await button('About').click();
   await sheet('about');
 
@@ -125,12 +135,19 @@ export async function walk(
   await look('save and share', '.popover-panel');
   await page.keyboard.press('Escape');
   await gear(page).click();
-  await look('look and songs', '.popover-panel');
+  await look('songs and more', '.popover-panel');
   await button('Choose songs').click();
   await sheet('songs');
-  await gear(page).click();
-  await button('Choose what they love').click();
-  await sheet('what they love');
+  await openLevels(page);
+  await look('reason, theme and activities', '.sheet');
+  await stageOn(page, 0).click();
+  await look('every activity', '.sheet');
+  await backToLevels(page);
+  await addActivity(page, 'Soccer', 0);
+  await look('one activity', '.sheet');
+  // The same box is walked through on the next screen, and is to be as it was.
+  await levels(page).getByRole('button', { name: SAYS.remove, exact: true }).click();
+  await closeLevels(page);
 
   const { x, y } = await visiblePoint(page, page.locator('.print--photo').first());
   await page.mouse.click(x, y);

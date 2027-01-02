@@ -3,7 +3,7 @@
  * later. Pixels can't say that alone, as the browser may keep a photo as sharp as it was a moment ago.
  */
 import { expect, test } from '@playwright/test';
-import { type Piece, pageNow, pagesApart, seek, watchDuration } from './helpers.ts';
+import { chooseTheme, type Piece, pageNow, pagesApart, seek, watchDuration } from './helpers.ts';
 
 // A graphics card paints a canvas a hair differently each time.
 test.use({ launchOptions: { args: ['--use-angle=d3d11-warp'] } });
@@ -23,9 +23,7 @@ for (const { look, name, box } of LOOKS) {
       .poll(() => page.locator('.print--photo').count(), { timeout: 90_000 })
       .toBeGreaterThanOrEqual(24);
     await expect(page.getByText('Adding photos…')).toBeHidden();
-    await page.getByRole('button', { name: 'Settings' }).click();
-    await page.getByRole('menuitemradio', { name, exact: true }).click();
-    await page.keyboard.press('Escape');
+    await chooseTheme(page, name);
     await page.getByRole('button', { name: 'Watch', exact: true }).click();
     await expect(page.locator('.watch .show')).toHaveAttribute('data-look', look);
 

@@ -3,7 +3,7 @@
  * first time in years: all of it is told, in letters that can be read, and for as long as that takes.
  */
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { openStandInBox, seek, settle, visiblePoint } from './helpers.ts';
+import { chooseTheme, openStandInBox, seek, settle, visiblePoint } from './helpers.ts';
 
 const LINE =
   'We drove all night to get there, and you slept the whole way with your hand in mine. ';
@@ -42,8 +42,7 @@ for (const look of ['Celebration', 'Family Table', 'Remembrance'])
     const on = [across?.[0], upright?.[0], across?.[1], across?.[2]] as string[];
     for (const [i, id] of on.entries()) await write(page, id, NOTES[i] as string);
     if (look !== 'Celebration') {
-      await page.getByRole('button', { name: 'Settings' }).click();
-      await page.getByRole('menuitemradio', { name: look }).click();
+      await chooseTheme(page, look);
     }
     await page.getByRole('button', { name: 'Watch', exact: true }).click();
     const holds = await page.evaluate(() => window.__recherishWatch?.holds ?? []);

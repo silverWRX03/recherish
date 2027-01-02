@@ -6,8 +6,8 @@
 import { expect, type Page, test } from '@playwright/test';
 import { rng, roundLength } from '@recherish/engine';
 import {
+  chooseTheme,
   frameState,
-  gear,
   openStandInBox,
   pixelDiff,
   seek,
@@ -35,8 +35,7 @@ async function keepPlaying(
 ): Promise<number> {
   await openStandInBox(page, photos, { movies });
   if (look) {
-    await gear(page).click();
-    await page.getByRole('menuitemradio', { name: look }).click();
+    await chooseTheme(page, look);
   }
   await button(page, 'Watch').click();
   await expect(watch(page)).toBeVisible();

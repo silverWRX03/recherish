@@ -4,7 +4,7 @@
  */
 import { expect, type Page } from '@playwright/test';
 import { MADE_UP } from '../../../packages/themes/test/madeUpLooks.ts';
-import { openStandInBox, sameAgain, seek, test, watchDuration } from './helpers.ts';
+import { chooseTheme, openStandInBox, sameAgain, seek, test, watchDuration } from './helpers.ts';
 
 type Which = keyof typeof MADE_UP;
 
@@ -107,9 +107,7 @@ for (const look of ['Party', 'Golden Hour']) {
     await page.goto('/?standins=24&loves=soccer,basketball');
     await expect(page.locator('.print--photo').first()).toBeVisible({ timeout: 90_000 });
     await expect(page.getByText('Adding photos…')).toBeHidden({ timeout: 90_000 });
-    await page.getByRole('button', { name: 'Settings' }).click();
-    await page.getByRole('menuitemradio', { name: look, exact: true }).click();
-    await page.keyboard.press('Escape');
+    await chooseTheme(page, look);
     const duration = await watch(page);
     // What they love comes a moment after the photos.
     const edge = page.locator('.watch .show-seam path[fill]');
@@ -142,9 +140,7 @@ test('each ground has its own light from the window, turning softly into the oth
   await page.goto('/?standins=24&loves=,soccer');
   await expect(page.locator('.print--photo').first()).toBeVisible({ timeout: 90_000 });
   await expect(page.getByText('Adding photos…')).toBeHidden({ timeout: 90_000 });
-  await page.getByRole('button', { name: 'Settings' }).click();
-  await page.getByRole('menuitemradio', { name: 'Golden Hour', exact: true }).click();
-  await page.keyboard.press('Escape');
+  await chooseTheme(page, 'Golden Hour');
   await watch(page);
   const edges = page.locator('.watch .show-seam path[fill]');
   await expect(edges.first()).toBeAttached();

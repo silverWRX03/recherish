@@ -4,14 +4,13 @@
  */
 
 import { expect, type Page, test } from '@playwright/test';
-import { openStandInBox, seek, settle, watchDuration } from './helpers.ts';
+import { chooseTheme, openStandInBox, seek, settle, watchDuration } from './helpers.ts';
 
 test('Watch plays to the open horizon, then offers to watch again', async ({ page }) => {
   await openStandInBox(page, 40);
   // On the Family Table a graduation drifts on into the light. (Celebration's own line ends on the
   // finished name instead: loves.spec.ts.)
-  await page.getByRole('button', { name: 'Settings' }).click();
-  await page.getByRole('menuitemradio', { name: 'Family Table' }).click();
+  await chooseTheme(page, 'Family Table');
   await page.getByRole('button', { name: 'Watch', exact: true }).click();
   const duration = await watchDuration(page);
 
@@ -43,8 +42,7 @@ test('Watch plays to the open horizon, then offers to watch again', async ({ pag
 
 test('Remembrance ends quietly, the light going down', async ({ page }) => {
   await openStandInBox(page, 40);
-  await page.getByRole('button', { name: 'Settings' }).click();
-  await page.getByRole('menuitemradio', { name: 'Remembrance' }).click();
+  await chooseTheme(page, 'Remembrance');
   await page.getByRole('button', { name: 'Watch', exact: true }).click();
   await expect(page.locator('.watch .table--light-soft')).toHaveCount(1);
   // No confetti thrown at a chapter turn.

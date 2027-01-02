@@ -3,7 +3,16 @@
  * and out again. From close by each is as large and sharp as any other; in the last view nobody sees that they are there.
  */
 import { expect, type Page, test } from '@playwright/test';
-import { openStandInBox, sameAgain, sameBox, seek, settle, watchDuration } from './helpers.ts';
+import {
+  chooseLength,
+  chooseTheme,
+  openStandInBox,
+  sameAgain,
+  sameBox,
+  seek,
+  settle,
+  watchDuration,
+} from './helpers.ts';
 
 /** How wide a photo is on the screen, how many dots its picture has across, and whether its middle is in view. */
 const seen = (page: Page, nodeId: string) =>
@@ -28,14 +37,8 @@ test('photos inside a ball and a drawing, and none of them to be seen at the end
   test.setTimeout(240_000);
   await sameBox(page);
   await openStandInBox(page, 120, { loves: 'soccer' });
-  await page.getByRole('button', { name: 'Look & songs, settings' }).click();
-  await page.getByRole('menuitemradio', { name: 'Celebration', exact: true }).click();
-  const fifteen = page.getByRole('menuitemradio', { name: 'About 15 minutes', exact: true });
-  if (!(await fifteen.count())) {
-    await page.getByRole('button', { name: 'Look & songs, settings' }).click();
-  }
-  await fifteen.click();
-  await page.keyboard.press('Escape');
+  await chooseTheme(page, 'Celebration');
+  await chooseLength(page, 15);
   await page.getByRole('button', { name: 'Watch', exact: true }).click();
   await expect(page.locator('.watch .show')).toBeVisible();
 

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { test as base, expect, type Locator, type Page } from '@playwright/test';
+import { THEMES } from '@recherish/themes';
 
 /**
  * What these buttons are called, said once for all tests: another name for one of them is changed here, and no
@@ -13,6 +14,9 @@ export const SAYS = {
   soundOff: 'Sound off',
   leaveOut: 'Leave out',
   another: 'Another',
+  lid: 'Name & dates',
+  remove: 'Remove',
+  everywhere: 'The same everywhere',
 } as const;
 
 /** What a test breaks itself says so. */
@@ -151,24 +155,160 @@ async function tipOut(page: Page, address: string, count: number, movies: number
   await expect(page.getByText('Adding photos…')).toBeHidden();
 }
 
-/** The gear: "Look & songs" stands on it where there is room, and it is "settings" to whoever looks for that. */
-export const gear = (page: Page): Locator =>
-  page.getByRole('button', { name: 'Look & songs, settings' });
+/** The gear, at the table or beside the boxes: whatever words stand on it, it is "settings" to whoever looks for that. */
+export const gear = (page: Page): Locator => page.getByRole('button', { name: /\bsettings$/i });
 
-/** The sheet with everything they could love on it, from the gear at the table. */
-export async function openLoves(page: Page): Promise<Locator> {
+/** How long the story is to be: a row of numbers in the gear's menu. */
+export const about = (page: Page, minutes: number): Locator =>
+  page.getByRole('menuitemradio', { name: `About ${minutes} minutes`, exact: true });
+
+/** The whole way, from the table and back to it. */
+export async function chooseLength(page: Page, minutes: number): Promise<void> {
   await gear(page).click();
-  await page.getByRole('button', { name: /^(Choose|Change) what they love/ }).click();
-  const sheet = page.getByRole('dialog', { name: 'What they love' });
-  await expect(sheet).toBeVisible();
-  return sheet;
+  await about(page, minutes).click();
+  await expect(about(page, minutes)).toHaveAttribute('aria-checked', 'true');
+  await page.keyboard.press('Escape');
+  await expect(about(page, minutes)).toHaveCount(0);
 }
 
-/** Chooses what they love, by the whole name on the page. */
-export async function chooseLove(page: Page, name: string): Promise<void> {
-  const sheet = await openLoves(page);
-  await sheet.getByRole('radio', { name, exact: true }).click();
-  await sheet.getByRole('button', { name: 'Done' }).click();
+// ---- Reason, theme and activities ----------------------------------------------------------------
+
+/** Whom the box is for, as it stands at the table. */
+export const boxName = (page: Page): Locator => page.locator('.box-name-title');
+
+/** The sheet with all three levels on it. Every activity there is, and the card of one, lie on the same sheet. */
+export const levels = (page: Page): Locator => page.locator('.sheet');
+
+/** Opens it from the line at the table. */
+export async function openLevels(page: Page): Promise<Locator> {
+  await page.locator('.box-name').click();
+  await expect(levels(page).locator('[data-look]').first()).toBeVisible();
+  return levels(page);
+}
+
+/** Puts it away, whatever lies on it: a card first goes back to the page it came from. */
+export async function closeLevels(page: Page): Promise<void> {
+  for (let i = 0; i < 2 && (await levels(page).count()); i++) await page.keyboard.press('Escape');
+  await expect(levels(page)).toHaveCount(0);
+}
+
+/**
+ * From a card, or from every activity there is, back to the page with all of them. By the button, not by Esc: the same
+ * stage pressed again right after is half a double-click otherwise, and does nothing (`twice.ts`).
+ */
+export async function backToLevels(page: Page): Promise<void> {
+  await levels(page).locator('.sheet-foot button').last().click();
+  await expect(levels(page).locator('[data-look]').first()).toBeVisible();
+}
+
+/** A theme on that page, by its id or its name. */
+export function themeOn(page: Page, which: string): Locator {
+  const theme = THEMES.find((t) => t.id === which || t.name === which);
+  if (!theme) throw new Error(`there is no theme ${which}`);
+  return levels(page).locator(`[data-look="${theme.id}"]`);
+}
+
+/** The whole way, from the table and back to it. */
+export async function chooseTheme(page: Page, which: string): Promise<void> {
+  await openLevels(page);
+  await themeOn(page, which).click();
+  await expect(themeOn(page, which)).toHaveAttribute('aria-pressed', 'true');
+  await closeLevels(page);
+}
+
+/** A stage of their life on that page: the first is 0, the last -1. */
+export const stageOn = (page: Page, n: number): Locator =>
+  levels(page).locator('[data-stage]').nth(n);
+
+/** What is in each stage, as it stands on the page: the name of an activity, or nothing where the theme has it. */
+export const inStages = (page: Page): Promise<string[]> =>
+  levels(page)
+    .locator('[data-stage]')
+    .evaluateAll((all) =>
+      all.map((e) =>
+        e.classList.contains('stage--empty')
+          ? ''
+          : (e.querySelector('.stage-does')?.firstChild?.textContent ?? '').trim(),
+      ),
+    );
+
+/** The lines on an activity's card. */
+const CARD = {
+  first: 'First color',
+  second: 'Second color',
+  when: 'When they did it',
+  made: 'Made of',
+  figure: 'Figure',
+  hair: 'Hair',
+  hairColor: 'Hair color',
+  skin: 'Skin',
+} as const;
+type Line = keyof typeof CARD;
+
+export const onCard = (page: Page, line: Line): Locator =>
+  levels(page).getByRole('group', { name: CARD[line], exact: true });
+
+/** What is chosen on a line of the card, and on "when" every stage it is in. */
+export const chosenOn = (page: Page, line: Line): Locator =>
+  onCard(page, line).getByRole(line === 'made' ? 'radio' : 'button', {
+    ...(line === 'made' ? { checked: true } : { pressed: true }),
+  });
+
+/** Chooses on the card that lies open, one thing on a line: `{ first: 'Navy', made: 'Clay' }`. */
+export async function dress(page: Page, as: Partial<Record<Line, string>>): Promise<void> {
+  for (const [line, name] of Object.entries(as) as [Line, string][]) {
+    await onCard(page, line)
+      .getByRole(line === 'made' ? 'radio' : 'button', { name, exact: true })
+      .click();
+    await expect(chosenOn(page, line)).toHaveAccessibleName(name);
+  }
+}
+
+/**
+ * On the open page: puts an activity into one stage, or into the first and from its card into every other. What was
+ * there makes room. Its card stays open.
+ */
+export async function addActivity(
+  page: Page,
+  name: string,
+  stage: number | 'every' = 'every',
+): Promise<void> {
+  const to = stageOn(page, stage === 'every' ? 0 : stage);
+  await to.click();
+  const remove = levels(page).getByRole('button', { name: SAYS.remove, exact: true });
+  if (await remove.count()) {
+    await remove.click();
+    await to.click();
+  }
+  await levels(page).getByRole('button', { name, exact: true }).click();
+  await expect(chosenOn(page, 'when').first()).toBeVisible();
+  if (stage !== 'every') return;
+  const others = onCard(page, 'when').getByRole('button', { pressed: false });
+  for (let left = await others.count(); left > 0; left--) {
+    await others.first().click();
+    await expect(others).toHaveCount(left - 1);
+  }
+}
+
+/** The whole way, from the table and back to it, dressed if asked to. */
+export async function chooseActivity(
+  page: Page,
+  name: string,
+  stage: number | 'every' = 'every',
+  as: Parameters<typeof dress>[1] = {},
+): Promise<void> {
+  await openLevels(page);
+  await addActivity(page, name, stage);
+  await dress(page, as);
+  await closeLevels(page);
+}
+
+/** The lid of the box on the table: the name, the dates, and the way to throw it away. */
+export async function openLid(page: Page): Promise<Locator> {
+  await openLevels(page);
+  await levels(page).getByRole('button', { name: SAYS.lid, exact: true }).click();
+  await expect(page.locator('.lid')).toBeVisible();
+  return page.locator('.lid');
 }
 
 /** How many pictures are still laid over what was there before them: at their very edge that can be told, by a hair. */

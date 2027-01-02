@@ -1,10 +1,18 @@
 /**
- * How long the story is to be: a row of five numbers under "Look & songs". The box remembers it, undo takes it back,
+ * How long the story is to be: a row of five numbers in the gear's menu. The box remembers it, undo takes it back,
  * and with few photos the menu says right there how long it will be.
  */
 import { expect, type Page, test } from '@playwright/test';
 import type { Project } from '@recherish/schema';
-import { BANNED, gear, openStandInBox, surfaceText, watchDuration, whenSaved } from './helpers.ts';
+import {
+  about,
+  BANNED,
+  gear,
+  openStandInBox,
+  surfaceText,
+  watchDuration,
+  whenSaved,
+} from './helpers.ts';
 
 const saved = (page: Page) =>
   whenSaved(page, () =>
@@ -19,8 +27,6 @@ const saved = (page: Page) =>
       throw new Error('no box');
     }),
   );
-const about = (page: Page, minutes: number) =>
-  page.getByRole('menuitemradio', { name: `About ${minutes} minutes`, exact: true });
 const said = (page: Page) => page.getByText(/^For now, about/);
 const stops = (p: Project) => p.camera.stops.filter((s) => s.target.kind === 'node').length;
 

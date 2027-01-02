@@ -20,7 +20,7 @@ export function wholeTable(placed: ReadonlyMap<string, Placement>, vp: Size): Po
 
 /** What stays free at the top: the bar, and in a narrow window the box's name under it. */
 const BAR = 84;
-const topOf = (vp: Size) => (vp.width <= 1420 ? 122 : BAR);
+const topOf = (vp: Size) => (vp.width <= 1460 ? 122 : BAR);
 /** Where the longest name begins there, from the left (`.box-name`, with its levels where they have room), and a little air before it. */
 const nameFrom = (vp: Size) => vp.width - (vp.width <= 900 ? vp.width * 0.36 : 620) - 18 - 6;
 /** And at the bottom: the row of names, and with something to sort in the hand, the words above it. */

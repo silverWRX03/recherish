@@ -547,7 +547,7 @@ textarea:focus-visible {
   top: 18px;
   /* Between the bar and the gear, whatever stands on them. */
   right: 188px;
-  max-width: calc(100vw - 926px);
+  max-width: calc(100vw - 942px);
   display: flex;
   align-items: baseline;
   padding: 7px 7px 7px 15px;
@@ -562,10 +562,11 @@ textarea:focus-visible {
   cursor: pointer;
   z-index: 21;
 }
-/* The name gives way last: the levels are cut short before it is. */
+/* The name gives way last: the levels are cut short before it is, and it only where it would push "Change" out. */
 .box-name-title {
-  flex: 0 1 auto;
-  min-width: 90px;
+  flex: none;
+  min-width: 0;
+  max-width: calc(100% - 112px);
   overflow: hidden;
   text-overflow: ellipsis;
   font-family: var(--serif);
@@ -600,7 +601,7 @@ textarea:focus-visible {
   opacity: 0.5;
 }
 /* A narrower window: they go under the bar, never over Watch. */
-@media (max-width: 1420px) {
+@media (max-width: 1460px) {
   .box-name {
     top: 74px;
     right: 18px;
@@ -612,6 +613,9 @@ textarea:focus-visible {
 @media (max-width: 900px) {
   .box-name {
     max-width: 36vw;
+  }
+  .box-name-title {
+    max-width: calc(100% - 88px);
   }
   .box-name-levels {
     display: none;

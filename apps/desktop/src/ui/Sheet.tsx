@@ -38,6 +38,8 @@ export function Sheet({
   const heading = useId();
   const words = useRef<HTMLDivElement>(null);
   const down = useRef<HTMLButtonElement>(null);
+  /** The press began beside the sheet too: whoever marks words on it may let go anywhere. */
+  const beganBeside = useRef(false);
   // What there is to read has just come, or is another text now: it begins at its beginning.
   // biome-ignore lint/correctness/useExhaustiveDependencies: when it is about something else, and only then.
   useEffect(() => {
@@ -61,7 +63,11 @@ export function Sheet({
       className="sheet-over"
       ref={over}
       onPointerDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        beganBeside.current = e.target === e.currentTarget;
+      }}
+      // Pressed twice it is meant once: the second one would put down what this sheet lay on.
+      onClick={(e) => {
+        if (e.target === e.currentTarget && beganBeside.current) once(onClose)(e);
       }}
       // The table would take the space bar and the arrows for its own.
       onKeyDown={(e) => e.stopPropagation()}

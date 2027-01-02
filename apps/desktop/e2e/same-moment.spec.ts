@@ -6,6 +6,7 @@
 import { expect } from '@playwright/test';
 import { rng } from '@recherish/engine';
 import {
+  chooseTheme,
   frameState,
   openStandInBox,
   pixelDiff,
@@ -20,8 +21,7 @@ for (const look of ['Celebration', 'Family Table', 'Remembrance']) {
     // Home movies in the box too: the photos around them still hold to the pixel.
     await openStandInBox(page, 80, { movies: 2 });
     if (look !== 'Celebration') {
-      await page.getByRole('button', { name: 'Settings' }).click();
-      await page.getByRole('menuitemradio', { name: look }).click();
+      await chooseTheme(page, look);
     }
     await page.getByRole('button', { name: 'Watch', exact: true }).click();
     await expect(page.locator('.watch')).toBeVisible();

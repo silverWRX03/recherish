@@ -349,6 +349,10 @@ function One({
   const making = makingsOf(project).find((m) => m.favorite.id === id);
   const { team } = activity.wears;
   const colors = team && ([team[0][0], team[1][0]] as [string, string]);
+  /** Nobody else has these: it has its own, or all the others have. */
+  const onlyHere =
+    stage.colors !== undefined ||
+    (its.length > 1 && its.every((c) => c.id === stage.id || c.colors !== undefined));
   /** One press for each stage they did it in. The last one it is in goes with "Remove". */
   const toggle = (to: Chapter) => {
     if (!its.some((c) => c.id === to.id)) {
@@ -391,7 +395,7 @@ function One({
             {colors && its.length > 1 ? (
               <span className="card-choices">
                 <Chip
-                  on={!stage.colors}
+                  on={its.every((c) => !c.colors)}
                   onPress={() =>
                     its.some((c) => c.colors) &&
                     change('Choose colors', (draft) => colorsEverywhere(draft, stage.id, colors))
@@ -400,9 +404,9 @@ function One({
                   The same everywhere
                 </Chip>
                 <Chip
-                  on={stage.colors !== undefined}
+                  on={onlyHere}
                   onPress={() =>
-                    stage.colors ||
+                    onlyHere ||
                     change('Choose colors', (draft) => colorsHereOnly(draft, stage.id, colors))
                   }
                 >

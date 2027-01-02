@@ -56,12 +56,7 @@ export function Buttons(props: ButtonsProps) {
             </button>
           ) : null}
           {several && !waits && (!playing || passes) ? (
-            <Parts
-              names={parts}
-              times={partTimes}
-              here={going.places[going.at]?.chapter ?? -1}
-              onGo={going.to}
-            />
+            <Parts names={parts} times={partTimes} here={going.part} onGo={going.to} />
           ) : null}
           <div className="player-more">{props.children}</div>
         </div>
