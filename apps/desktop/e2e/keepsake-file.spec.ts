@@ -468,7 +468,8 @@ test('a keepsake folder built around what they love plays from the PC itself', a
   await page.goto(pathToFileURL(index).href);
   const show = page.locator('.show');
   await expect(show).toHaveAttribute('data-surface', 'paper');
-  const runner = page.locator('.show-world .show-runner');
+  // A copy of it lies in the very first picture, for the graphics card.
+  const runner = page.locator('.show-world .show-runner:not(.show-readied)');
   await expect(runner).toHaveCount(1);
   // In the team's colors, with the skin and the hair they chose.
   for (const color of ['#14532d', '#f4b92e', '#8a4f2c', '#dcb76c']) {

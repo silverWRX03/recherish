@@ -1,6 +1,6 @@
 /** A video takes a while, and who started it late has gone to bed: what the screen says until the morning. */
 import { expect, type Page, test } from '@playwright/test';
-import { BANNED, surfaceText } from './helpers.ts';
+import { BANNED, openLid, surfaceText } from './helpers.ts';
 import { endsVideo, onMadeUpPC, tellsOfVideo, videoAsked } from './pc.ts';
 
 const slip = (page: Page) => page.getByRole('alertdialog');
@@ -122,7 +122,7 @@ test('thrown away with its box, nothing asks about the video any more', async ({
   await makesVideo(page, { video_kept: true });
   await endsVideo(page, 'failed');
   await expect(slip(page)).toContainText('The video couldn’t be finished.');
-  await page.getByRole('button', { name: /Emma/ }).click();
+  await openLid(page);
   await press(page, 'Throw away');
   await press(page, 'Throw away');
   await expect(page.getByRole('button', { name: /Jonas/ })).toBeVisible();

@@ -404,9 +404,13 @@ export const files = (...path: string[]) =>
 export const originals = (pc: HomePC, name = 'Emma') =>
   join(pc.home, 'Recherish', name, 'media', 'originals');
 
+/** Without the one that is just being copied: its name begins with a dot until all of it is there. */
+const inBox = (pc: HomePC, name: string) =>
+  files(originals(pc, name)).filter((file) => !file.startsWith('.'));
+
 /** The photos, movies and sounds that are whole in a box itself. Each is what its name says, to the last dot. */
 export function whole(pc: HomePC, name = 'Emma'): string[] {
-  const there = files(originals(pc, name)).filter((file) => !file.startsWith('.'));
+  const there = inBox(pc, name);
   for (const file of there.filter((f) => /^a[0-9a-f]{20}\./.test(f))) {
     const now = createHash('sha256').update(readFileSync(join(originals(pc, name), file)));
     expect(now.digest('hex').slice(0, 20), file).toBe(file.slice(1, 21));
@@ -419,7 +423,7 @@ export function whole(pc: HomePC, name = 'Emma'): string[] {
  * has changed anything for a few seconds. Gives their files' names.
  */
 export async function copiedIn(pc: HomePC, many: number, name = 'Emma'): Promise<string[]> {
-  await expect.poll(() => files(originals(pc, name)).length, { timeout: 60_000 }).toBe(many);
+  await expect.poll(() => inBox(pc, name).length, { timeout: 60_000 }).toBe(many);
   return whole(pc, name);
 }
 
