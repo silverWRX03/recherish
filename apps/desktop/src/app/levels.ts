@@ -120,5 +120,5 @@ function filledIn(dress: Dress): Dress {
 export function activitiesSaid(names: readonly string[]): string {
   if (!names.length) return 'No activities';
   const more = names.length - 2;
-  return names.slice(0, 2).join(', ') + (more > 0 ? ` and ${more} more` : '');
+  return names.slice(0, 2).join(', ') + (more > 0 ? `, ${more} more` : '');
 }

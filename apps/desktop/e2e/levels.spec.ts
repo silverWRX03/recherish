@@ -17,6 +17,7 @@ import {
   levels,
   onCard,
   openLevels,
+  openLid,
   openStandInBox,
   pageNow,
   pagesApart,
@@ -445,6 +446,12 @@ test('it goes with the keys alone, and Esc goes back one sheet at a time', async
   expect(await onIt()).toBe(true);
   await page.keyboard.press('Escape');
   await expect(levels(page)).toHaveCount(0);
+  await expect(line(page)).toBeFocused();
+
+  // The lid is opened from the page, which is gone when it closes.
+  const lid = await openLid(page);
+  await page.keyboard.press('Escape');
+  await expect(lid).toHaveCount(0);
   await expect(line(page)).toBeFocused();
 });
 

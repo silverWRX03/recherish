@@ -109,5 +109,5 @@ describe('their colors', () => {
 it('says what is chosen in a few words, however much it is', () => {
   expect(activitiesSaid([])).toBe('No activities');
   expect(activitiesSaid(['Soccer', 'Dance'])).toBe('Soccer, Dance');
-  expect(activitiesSaid(['Soccer', 'Dance', 'Guitar', 'Art'])).toBe('Soccer, Dance and 2 more');
+  expect(activitiesSaid(['Soccer', 'Dance', 'Guitar', 'Art'])).toBe('Soccer, Dance, 2 more');
 });

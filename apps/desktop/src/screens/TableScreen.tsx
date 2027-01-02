@@ -852,6 +852,15 @@ export function TableScreen({ project }: { project: Project }) {
 
   // ---- The lid ----------------------------------------------------------------------------------
   const closeLid = useCallback(() => setLidOpen(null), []);
+  /** The page the lid is opened from is gone when it closes. Then the cursor is on what opened both. */
+  const boxName = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!lidOpen) return;
+    return () =>
+      queueMicrotask(() => {
+        if (document.activeElement === document.body) boxName.current?.focus();
+      });
+  }, [lidOpen]);
   const openLid = (at: LidPlace) => {
     letGo();
     setLidOpen(at);
@@ -1165,6 +1174,7 @@ export function TableScreen({ project }: { project: Project }) {
       <button
         type="button"
         className="box-name"
+        ref={boxName}
         title="Reason, theme and activities"
         disabled={busy}
         onClick={() => {

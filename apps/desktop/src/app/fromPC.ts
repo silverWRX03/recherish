@@ -69,6 +69,8 @@ interface Looked extends Takes {
   copied?: Takes;
   /** Some of it is on a stick, a card or a disc, and is gone with that. */
   onStick?: boolean;
+  /** The same of a large drive that hangs on a cable. */
+  onDrive?: boolean;
   songs: number;
 }
 
@@ -139,9 +141,10 @@ export async function addFromPC(
     // They know why there is nothing to add.
     if (skipped && found.files === 0) return nothing('stopped');
     let copyIn = how.copyIn ?? false;
-    if (!copyIn && found.onStick && found.copied && found.copied.room !== 'none') {
+    const { onStick, onDrive } = found;
+    if (!copyIn && (onStick || onDrive) && found.copied && found.copied.room !== 'none') {
       copyIn = await how.ask({
-        words: 'These are on a stick. Copy them in?',
+        words: `These are on a ${onStick ? 'stick' : 'USB drive'}. Copy them in?`,
         more: `About ${size(found.copied.bytes)}.`,
         yes: 'Copy them',
         no: 'Leave them',
