@@ -58,7 +58,7 @@ function away(stage: Stage, round: readonly Round[]): Drawn {
 /** So close the ground is seen in its close-up picture alone (`detail`), from a little before. */
 const CLOSE_UP = 0.36;
 /** Floors whose close-up picture lets nothing through, on paper. Of clay or for real every ground's is like that. */
-const SOLID: ReadonlySet<string> = new Set(['boards', 'squares']);
+const SOLID: ReadonlySet<string> = new Set(['boards', 'squares', 'wood']);
 
 /**
  * From close by, the close-up picture of a floor lies over all of it, and nobody sees the same floor from afar under it.

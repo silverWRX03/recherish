@@ -1,0 +1,161 @@
+{
+  "format": 0,
+  "id": "remembrance-line",
+  "name": "Ink",
+  "version": "1",
+  "description": "A line of dark ink that writes their name on the album page, with pressed flowers beside it.",
+  "license": {
+    "name": "CC0-1.0",
+    "credits": []
+  },
+  "colors": ["#4d3f36", "#8a7a69"],
+  "ground": {
+    "surface": "paper",
+    "colors": ["#f4ecdd", "#d8c9b0"],
+    "around": "open",
+    "light": "day"
+  },
+  "line": {
+    "strokes": [
+      {
+        "color": "#54453b30",
+        "width": 52
+      },
+      {
+        "color": "#3f332b",
+        "width": 44
+      },
+      {
+        "color": "#4d4037",
+        "width": 30
+      }
+    ],
+    "free": true
+  },
+  "chapterTurn": "none",
+  "runner": {
+    "size": 60,
+    "shape": {
+      "kind": "none"
+    }
+  },
+  "move": {
+    "pace": 1500,
+    "strike": 0.15,
+    "beat": 1.2,
+    "hop": {
+      "height": 0,
+      "length": 0,
+      "fade": 0
+    },
+    "rise": 1.3,
+    "lean": 12
+  },
+  "prints": {
+    "frame": "album",
+    "paper": "#fffdf8",
+    "ink": "#6a5b4d",
+    "strip": ["#fbf5e9", "#e9dfcd"],
+    "lands": "set"
+  },
+  "titles": {
+    "face": "serif",
+    "color": "#4d3f36",
+    "accent": "#7c6652",
+    "shadow": "#fffaf0aa",
+    "enters": "slowly"
+  },
+  "pictures": {
+    "bouquet": {
+      "box": [-400, -500, 800, 1000],
+      "pressed": "bunch",
+      "shapes": [
+        {
+          "d": "M-300,-400 L300,-400 L60,200 L120,480 L-120,480 L-60,200 Z",
+          "fill": "#a9a98f"
+        }
+      ]
+    }
+  },
+  "drawings": {
+    "sign": "fern",
+    "big": ["cosmos", "fern", "forget-me-not", "lavender", "daisy"],
+    "small": [],
+    "hiding": ["frame", "letter"],
+    "color": "#6b584a",
+    "weight": 6,
+    "set": {
+      "cosmos": {
+        "pressed": "cosmos",
+        "strokes": ["M200,380 C196,290 206,180 200,40", "M200,40 L150,80", "M200,40 L250,80"]
+      },
+      "fern": {
+        "pressed": "fern",
+        "strokes": [
+          "M200,380 C196,290 206,180 200,40",
+          "M200,120 L140,90",
+          "M200,120 L260,90",
+          "M200,190 L120,150",
+          "M200,190 L280,150",
+          "M200,260 L110,215",
+          "M200,260 L290,215"
+        ]
+      },
+      "forget-me-not": {
+        "pressed": "forget-me-not",
+        "strokes": ["M200,380 C196,290 206,180 200,40", "M200,160 L140,90", "M200,160 L260,90"]
+      },
+      "lavender": {
+        "pressed": "lavender",
+        "strokes": [
+          "M200,380 C196,290 206,180 200,40",
+          "M200,60 L180,40",
+          "M200,100 L220,80",
+          "M200,140 L180,120"
+        ]
+      },
+      "daisy": {
+        "pressed": "daisy",
+        "strokes": ["M200,380 C196,290 206,180 200,40", "M200,40 L150,40", "M200,40 L250,40"]
+      },
+      "frame": {
+        "inside": {
+          "at": [200, 216],
+          "w": 208,
+          "h": 144
+        },
+        "strokes": [
+          "M64,112 L336,112 L336,320 L64,320 Z",
+          "M90,138 L310,138 L310,294 L90,294 Z",
+          "M118,112 L200,44 L282,112"
+        ]
+      },
+      "letter": {
+        "inside": {
+          "at": [200, 250],
+          "w": 240,
+          "h": 96
+        },
+        "strokes": ["M50,110 L350,110 L350,320 L50,320 Z", "M50,110 L200,196 L350,110"]
+      }
+    }
+  },
+  "opening": {
+    "words": ["{Years} years"],
+    "plain": [],
+    "heading": 0,
+    "beside": [
+      {
+        "picture": "bouquet",
+        "size": 0.42,
+        "turn": 7
+      }
+    ]
+  },
+  "finish": {
+    "kind": "none",
+    "color": "#8a7a69",
+    "air": "none",
+    "confetti": false
+  }
+}

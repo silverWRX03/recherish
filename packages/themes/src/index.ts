@@ -56,6 +56,7 @@ import volleyball from '../../../favorites/volleyball/favorite.json' with { type
 import wrestling from '../../../favorites/wrestling/favorite.json' with { type: 'json' };
 import streamer from '../../../themes/celebration/line.json' with { type: 'json' };
 import celebration from '../../../themes/celebration/theme.json' with { type: 'json' };
+import kitchenString from '../../../themes/family-table/line.json' with { type: 'json' };
 import familyTable from '../../../themes/family-table/theme.json' with { type: 'json' };
 import goldThread from '../../../themes/golden-hour/line.json' with { type: 'json' };
 import goldenHour from '../../../themes/golden-hour/theme.json' with { type: 'json' };
@@ -63,12 +64,13 @@ import balloon from '../../../themes/party/line.json' with { type: 'json' };
 import party from '../../../themes/party/theme.json' with { type: 'json' };
 import marker from '../../../themes/postcards/line.json' with { type: 'json' };
 import postcards from '../../../themes/postcards/theme.json' with { type: 'json' };
+import ink from '../../../themes/remembrance/line.json' with { type: 'json' };
 import remembrance from '../../../themes/remembrance/theme.json' with { type: 'json' };
 import { dressed } from './dress.ts';
 import { type Favorite, loadFavorite } from './favorite.ts';
 import { loadTheme, type Theme } from './format.ts';
 import { leftOver } from './layout.ts';
-import { canBe, canBeMade, type MadeOf, madeFrom } from './madeOf.ts';
+import { canBe, type MadeOf, madeFrom, ofALook } from './madeOf.ts';
 import { canSpell } from './name.ts';
 import { type FirstWords, itsOwn, openingWords, otherWords } from './opening.ts';
 import { partsOf } from './parts.ts';
@@ -243,6 +245,16 @@ const LINES: Readonly<Record<string, Favorite>> = {
 };
 
 /**
+ * The same for the looks that lay a keepsake out by themselves. Once some part of the life has an activity of its own, all
+ * of it is one line, and this is what the parts without one are drawn by, so that they stay the look's. Only then: with no
+ * activity at all these looks are laid out as ever, and where one is chosen for the whole story there is no such part.
+ */
+const BESIDE: Readonly<Record<string, Favorite>> = {
+  'family-table': builtInFavorite(kitchenString),
+  remembrance: builtInFavorite(ink),
+};
+
+/**
  * The sheet whose ground, light and frames a look has when the photos themselves spell the name; none for
  * a look with a surface of its own for that.
  */
@@ -273,23 +285,25 @@ export function wearing(sheet: Favorite, dress: Dress | undefined): Favorite {
 }
 
 /**
- * What draws each part of the life: the part's own favorite, else the story's, else the look's own
- * line. Undefined when there is none of these, or when the photos themselves spell the name.
+ * What draws each part of the life: the part's own favorite, in the part's own colors if it has any, else the story's,
+ * else the look's own line. Undefined when there is none of these, or when the photos themselves spell the name.
  */
 export function favoritesOf(
   project: Project,
 ): ((chapter: Chapter) => Favorite | undefined) | undefined {
   const { dress } = project.theme;
-  const byId = (id: string | undefined) => {
+  const byId = (id: string | undefined, colors?: Chapter['colors']) => {
     const sheet = FAVORITES.find((f) => f.id === id);
-    return sheet && wearing(sheet, dress);
+    if (!sheet || !colors) return sheet && wearing(sheet, dress);
+    return wearing(sheet, { ...dress, teams: { ...dress?.teams, [sheet.id]: colors } });
   };
   const story = byId(project.theme.favoriteId);
-  const look = LINES[themeFor(project.theme.themeId).id];
+  const { id } = themeFor(project.theme.themeId);
+  const look = LINES[id];
   if (!story && !project.chapters.some((c) => byId(c.favoriteId))) {
     if (!look || (project.reveal.kind === 'name' && canSpell(project))) return undefined;
   }
-  return (chapter) => byId(chapter.favoriteId) ?? story ?? look;
+  return (chapter) => byId(chapter.favoriteId, chapter.colors) ?? story ?? look ?? BESIDE[id];
 }
 
 /** The small sounds under the music: none on a quiet day, whatever the look is, and none in a look that is quiet. */
@@ -332,15 +346,15 @@ export interface Making {
 }
 
 /**
- * What each thing they love is made of (Decided #43 and #48), in the order they come in the story. None when that can't
- * be chosen: whatever draws the name, in every part of the life, has to be a favorite.
+ * What each thing they love is made of (Decided #43 and #48), in the order they come in the story, also where other parts
+ * are left to the look: its own line is made of something already, and isn't among them. One that comes more than once is
+ * there in the colors it has first.
  */
 export function makingsOf(project: Project): readonly Making[] {
-  const all = drawnBy(project) ?? [];
-  if (!canBeMade(all.map((f) => f?.id ?? ''))) return [];
+  const all = (drawnBy(project) ?? []).flatMap((f) => (f && !ofALook(f.id) ? [f] : []));
   const made = madeFrom(all, project.theme);
-  const each = new Map(all.map((f) => [(f as Favorite).id, f as Favorite]));
-  return [...each.values()].map((favorite) => ({
+  const each = all.filter((f, i) => all.findIndex((q) => q.id === f.id) === i);
+  return each.map((favorite) => ({
     favorite,
     now: made[favorite.id] ?? 'paper',
     choices: ['paper', ...canBe(favorite)],

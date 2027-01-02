@@ -1,7 +1,7 @@
 import { buildStory } from '@recherish/autobuilder';
 import { type Heard, placements, rng, seekTo, type Timeline } from '@recherish/engine';
 import { type Asset, createProject, type Node, type Project } from '@recherish/schema';
-import { type Keepsake, layoutKeepsake, themeFor, type Word } from '@recherish/themes';
+import { type Keepsake, layoutKeepsake, THEMES, themeFor, type Word } from '@recherish/themes';
 import { describe, expect, it } from 'vitest';
 import { CHOSEN, madeUpSheet } from '../../engine/test/songSheets.ts';
 import { spell } from '../../themes/test/spelledBox.ts';
@@ -129,6 +129,34 @@ describe('the keepsake as a file', () => {
     saved.keepsake.line.favorites[0].colors = ['javascript:alert(1)'];
     expect(openFile(saved).ok).toBe(false);
   });
+
+  it.each(THEMES.map((t) => t.id))(
+    'plays back a life in %s with parts left to it, and one sport in the colors of two teams',
+    (themeId) => {
+      const b = box();
+      const parts = [
+        {},
+        { favoriteId: 'soccer', colors: ['#1d4ed8', '#ffffff'] as [string, string] },
+        { favoriteId: 'soccer', colors: ['#7a1f2b', '#f1c24b'] as [string, string] },
+      ];
+      const mixed: Project = {
+        ...b,
+        theme: { ...b.theme, themeId, madeFor: { soccer: 'clay' } },
+        chapters: b.chapters.map((c, i) => ({ ...c, ...parts[i] })),
+      };
+      const { keepsake: drawn, timeline } = prepare(mixed, themeFor(themeId));
+      const saved = JSON.parse(JSON.stringify(toFile(drawn, (a) => `media/${a.id}.jpg`)));
+      const opened = openFile(saved);
+      if (!opened.ok) throw new Error(opened.problem);
+      const { line } = opened.played.keepsake;
+      expect(line).toEqual(JSON.parse(JSON.stringify(drawn.line)));
+      const teams = line?.favorites.filter((f) => f.id === 'soccer').map((f) => f.wears.team);
+      expect(teams).toHaveLength(2);
+      expect(teams?.[0]).not.toEqual(teams?.[1]);
+      for (const t of [0, 4.4, timeline.duration * 0.6, timeline.duration])
+        expect(seekTo(opened.played.timeline, t)).toEqual(seekTo(timeline, t));
+    },
+  );
 
   it('carries whose handwriting it is, how old each print looks, and the pressed flowers', () => {
     const b = box();

@@ -9,11 +9,13 @@ import {
   layoutKeepsake,
   madeInstead,
   makingsOf,
+  THEMES,
   themeFor,
 } from '../src/index.ts';
-import { canBe, canBeMade, MATERIALS_BESIDE_PAPER, type MadeOf } from '../src/madeOf.ts';
+import { canBe, MATERIALS_BESIDE_PAPER, type MadeOf } from '../src/madeOf.ts';
 import { repainted } from '../src/repainted.ts';
 import { lineBox } from './lineBox.ts';
+import { spelledBox } from './spelledBox.ts';
 
 /** Only what is asked here: who draws what, and what of. */
 const box = (theme: object, parts: (string | undefined)[] = [undefined]): Project =>
@@ -32,10 +34,10 @@ const now = (project: Project) =>
 
 describe('what a keepsake is made of', () => {
   it('can be chosen for every favorite, and never for a line that is a look’s own', () => {
-    expect(FAVORITES.filter((f) => !canBeMade([f.id]))).toEqual([]);
-    expect(canBeMade([])).toBe(false);
-    for (const look of ['party', 'golden-hour', 'postcards', 'celebration'])
-      expect(canBeMade(['soccer', `${look}-line`]), look).toBe(false);
+    for (const { id } of FAVORITES)
+      expect(now(box({ favoriteId: id })), id).toEqual({ [id]: 'paper' });
+    for (const { id: themeId } of THEMES)
+      expect(now(box({ themeId, madeOf: 'clay' })), themeId).toEqual({});
     expect(MATERIALS_BESIDE_PAPER).toEqual(['clay', 'watercolor', 'real']);
   });
 
@@ -48,10 +50,29 @@ describe('what a keepsake is made of', () => {
     expect(now(box(later))).toEqual({ soccer: 'paper' });
   });
 
-  it("can't be chosen where nothing they love draws the name, or a look's own line does in one part", () => {
+  it('can be chosen beside parts that are the look’s own, and is said for what they love only', () => {
+    for (const { id: themeId } of THEMES) {
+      const some = box({ themeId, madeFor: { soccer: 'clay' } }, [
+        undefined,
+        'soccer',
+        undefined,
+        'dance',
+      ]);
+      expect(now(some), themeId).toEqual({ soccer: 'clay', dance: 'paper' });
+      expect(makingsOf(some).map((m) => m.favorite.id)).toEqual(['soccer', 'dance']);
+      // The only one beside parts without any: it is said for the whole story, as where it draws all of it.
+      const one = box({ themeId }, [undefined, 'soccer']);
+      const theme = madeInstead(one, 'soccer', 'watercolor');
+      expect(theme).toMatchObject({ madeOf: 'watercolor' });
+      expect(now({ ...one, theme })).toEqual({ soccer: 'watercolor' });
+    }
+  });
+
+  it("can't be chosen where nothing they love draws the name", () => {
     expect(now(box({}))).toEqual({});
     expect(now(box({ themeId: 'party' }))).toEqual({});
-    expect(now(box({ themeId: 'party' }, ['soccer', undefined]))).toEqual({});
+    // Nor where the photos spell it.
+    for (const { id } of THEMES) expect(now(spelledBox(id, 90)), id).toEqual({});
     const danced = { themeId: 'party', favoriteId: 'dance', madeOf: 'clay' };
     expect(now(box(danced))).toEqual({ dance: 'clay' });
   });

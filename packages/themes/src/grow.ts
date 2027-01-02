@@ -46,12 +46,12 @@ function larger(t: Letters, by: number, to: { x: number; y: number }): Letters {
 
 /**
  * How many times as large all of them can be, and for each how far its middle moves with that; null if there
- * is no room. `free` says whether a title fits there, beside those that have found their place already, and
+ * is no room. `free` says whether the title fits there, beside those that have found their place already, and
  * `moves` how much of what is small would have to make way for it: it grows to where that is least.
  */
 export function roomToGrow(
   titles: readonly Letters[],
-  free: (grown: Letters, others: readonly Letters[]) => boolean,
+  free: (grown: Letters, others: readonly Letters[], which: number) => boolean,
   moves: (grown: Letters) => number,
 ): { by: number; to: { x: number; y: number }[]; boxes: Letters[] } | null {
   if (!titles.length) return null;
@@ -59,13 +59,13 @@ export function roomToGrow(
     const by = 1 + n * STEP;
     const to: { x: number; y: number }[] = [];
     const boxes: Letters[] = [];
-    for (const t of titles) {
+    for (const [which, t] of titles.entries()) {
       let best: { to: { x: number; y: number }; box: Letters } | undefined;
       let least = Number.POSITIVE_INFINITY;
       for (const from of FROM) {
         const at = shift(t, by, from);
         const box = larger(t, by, at);
-        if (!free(box, boxes)) continue;
+        if (!free(box, boxes, which)) continue;
         const much = moves(box);
         if (much < least) [best, least] = [{ to: at, box }, much];
         if (much === 0) break;

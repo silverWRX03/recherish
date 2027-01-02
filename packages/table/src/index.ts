@@ -15,6 +15,7 @@ export {
   type PrintProps,
   SAVE_NOW,
 } from './Print.tsx';
+export { PRESSED_WIDE, type PressedKind, pressed } from './pressed.ts';
 export type { Slip } from './Slip.tsx';
 export { Strip, type StripProps } from './Strip.tsx';
 export { LEAST_LEAN } from './stepped.ts';
@@ -28,6 +29,7 @@ export {
   type Wood,
   woodDetail,
   woodLevels,
+  woodPicture,
   woodReady,
 } from './surface.ts';
 export {

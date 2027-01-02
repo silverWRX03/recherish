@@ -169,6 +169,8 @@ interface Title {
   /** Where each letter stands when it has come, for a line on a bend. */
   stands: string[];
   sub: HTMLElement | null;
+  /** What it is written on, for one on a card. */
+  card: HTMLElement | null;
   at: number;
   /** When each line lands, and when the next would. */
   lands: number[];
@@ -253,11 +255,14 @@ function buildTitle(stage: Stage, title: TitlePlan): Title {
       ? ' show-title--upright'
       : '';
   const own = title.part === undefined ? undefined : titles.parts;
-  const [ink, accent] = own?.[(title.part as number) % own.length] ?? [titles.color, titles.accent];
+  const on = title.kind === 'part' ? titles.card : undefined;
+  const [ink, accent] = on
+    ? [on.ink, on.accent]
+    : (own?.[(title.part as number) % own.length] ?? [titles.color, titles.accent]);
   // The last words are read when the sun has gone: they stand in front of the dark, like the name's light.
   const last = title.kind === 'years' || title.kind === 'name';
   const e = box(
-    `show-title show-title--${titles.face} show-title--${title.kind}${set}${title.beside ? ' show-title--beside' : ''}`,
+    `show-title show-title--${titles.face} show-title--${title.kind}${set}${title.beside ? ' show-title--beside' : ''}${on ? ' show-title--card' : ''}`,
     last && stage.keepsake.theme.motion.ending === 'dusk' ? stage.over : stage.under,
     {
       left: `${title.x}px`,
@@ -272,6 +277,7 @@ function buildTitle(stage: Stage, title: TitlePlan): Title {
   e.style.transform = `translate(-50%,-50%) rotate(${title.rotationDeg}deg) translateZ(0)`;
   const built = document.createElement('div');
   e.append(built);
+  const card = on ? box('show-card', built, { '--card': on.paper }) : null;
   const its = stage.fav(stage.plan.acts[title.act] as ActPlan);
   const paint = stage.madeOf(its) === 'real' && isSown(its) ? paintedWords(stage, its) : null;
   if (paint) {
@@ -346,7 +352,7 @@ function buildTitle(stage: Stage, title: TitlePlan): Title {
         ? partOver(stage, stage.arrival(title.stop))
         : Number.POSITIVE_INFINITY;
   const words = ground.dusk?.words ?? shaded(stage, title.act)?.words;
-  const inks = words ? { ink, accent, dusk: words } : null;
+  const inks = words && !on ? { ink, accent, dusk: words } : null;
   return {
     e,
     built,
@@ -361,6 +367,7 @@ function buildTitle(stage: Stage, title: TitlePlan): Title {
     letters,
     stands,
     sub,
+    card,
     at,
     lands: [at, ...stage.strikes(at + beat, lines.length, beat)],
     goes,
@@ -476,6 +483,10 @@ function drawTitle(q: Title, t: number, resting: number, reveal: number) {
   show(q.e, on);
   if (!on) return;
   style(q.e, 'opacity', (seen * (1 - smoothstep(q.goes, q.goes + 1.3, t))).toFixed(3));
+  if (q.card) {
+    const k = smoothstep(0, 0.5, t - q.at);
+    style(q.card, 'opacity', k.toFixed(3));
+  }
   const rise = (k: number) => `translateY(${((1 - overshoot(k)) * 0.35).toFixed(4)}em)`;
   let whole = 0.9;
   if (q.enters === 'lines') {
@@ -512,6 +523,7 @@ function drawTitle(q: Title, t: number, resting: number, reveal: number) {
   }
   if (q.sub) {
     const come = clamp((t - q.at - whole) / 0.6, 0, 1);
-    style(q.sub, 'opacity', (come * readable(reveal)).toFixed(3));
+    // Gone from a card, it would leave a hole there.
+    style(q.sub, 'opacity', (come * (q.card ? 1 : readable(reveal))).toFixed(3));
   }
 }

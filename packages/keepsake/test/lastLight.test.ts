@@ -1,5 +1,5 @@
 /** The light on the last view, and what the night does to a ground and to what lies on it. */
-import { FAVORITES, type Favorite } from '@recherish/themes';
+import { FAVORITES, type Favorite, THEMES } from '@recherish/themes';
 import { describe, expect, it } from 'vitest';
 import { nightOf, nightOn, staysDay } from '../src/show/evening.ts';
 import { litAtTheEnd, roundLine } from '../src/show/finale.ts';
@@ -58,11 +58,16 @@ describe('at night', () => {
   });
 
   it('it comes over the real thing as over paper, and never over clay or watercolor', () => {
-    const plan = (madeOf?: Record<string, string>) =>
-      ({ madeOf }) as Parameters<typeof staysDay>[0];
+    const plan = (madeOf?: Record<string, string>, ...favorites: { id: string }[]) =>
+      ({ madeOf, favorites }) as Parameters<typeof staysDay>[0];
     expect(staysDay(plan())).toBe(false);
     expect(staysDay(plan({ soccer: 'real' }))).toBe(false);
     expect(staysDay(plan({ soccer: 'clay' }))).toBe(true);
     expect(staysDay(plan({ soccer: 'real', piano: 'watercolor' }))).toBe(true);
+    // Beside a part that is the look's own, the look's evening comes over all of it.
+    for (const { id } of THEMES)
+      expect(staysDay(plan({ soccer: 'clay' }, { id: 'soccer' }, { id: `${id}-line` }))).toBe(
+        false,
+      );
   });
 });

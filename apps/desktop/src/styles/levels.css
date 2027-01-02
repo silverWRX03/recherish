@@ -86,6 +86,8 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(136px, 1fr));
   gap: 12px;
+  /* A button has what is on it in its middle: the pictures stand in one line, however long the words are. */
+  align-items: start;
   margin-top: 10px;
 }
 .theme {
@@ -355,10 +357,12 @@
 }
 .card-line {
   display: flex;
-  align-items: center;
+  /* Beside the first line of them, where a narrow window makes it two. */
+  align-items: flex-start;
 }
 .card-label {
-  flex: 0 0 88px;
+  flex: 0 0 84px;
+  line-height: 32px;
   color: var(--ink-soft);
   font-size: 14.5px;
 }
@@ -368,8 +372,8 @@
 }
 .swatch {
   flex: none;
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
   padding: 0;
   border: 1.5px solid rgba(35, 31, 27, 0.25);
   border-radius: 50%;

@@ -10,7 +10,7 @@ import {
   THEMES,
   themeFor,
 } from '@recherish/themes';
-import { type KeyboardEvent, type ReactNode, useRef, useState } from 'react';
+import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import {
   activitiesIn,
   activitiesSaid,
@@ -82,6 +82,9 @@ export function Levels({
   onClose: () => void;
 }) {
   const [page, setPage] = useState<Page>({ kind: 'all' });
+  // Each sheet gives the cursor back to the one before it, which is gone by then: in the end it goes where it came from.
+  const [from] = useState(() => document.activeElement);
+  useEffect(() => () => queueMicrotask(() => from instanceof HTMLElement && from.focus()), [from]);
   const back = () => setPage({ kind: 'all' });
   const stages = stagesOf(project);
   const stage = page.kind === 'all' ? undefined : stages.find((c) => c.id === page.stage);
@@ -401,7 +404,7 @@ function One({
                     change('Choose colors', (draft) => colorsHereOnly(draft, stage.id, colors))
                   }
                 >
-                  Only {stage.title}
+                  Only here
                 </Chip>
               </span>
             ) : null}
@@ -464,7 +467,7 @@ function Chip({
       type="button"
       aria-pressed={on}
       className={`chip ${on ? 'chip--on' : ''}`}
-      onClick={onPress}
+      onClick={once(onPress)}
     >
       {children}
     </button>

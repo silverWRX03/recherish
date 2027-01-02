@@ -30,12 +30,13 @@ import { ageUnder } from './ages.ts';
 import { type BesidePlan, besideFirst } from './beside.ts';
 import { type Box, boundsOf, boxesTouch, corners, GAP, Ground, Solid, turned } from './boxes.ts';
 import { yearsUnder } from './classYear.ts';
+import { alike } from './dress.ts';
 import type { Favorite } from './favorite.ts';
 import type { Theme } from './format.ts';
 import { roomToGrow } from './grow.ts';
 import { GROWING, GROWN, type Growing, growingUpIn } from './growing.ts';
 import type { Keepsake } from './layout.ts';
-import { type MadeOf, madeFrom } from './madeOf.ts';
+import { type MadeOf, madeFrom, ofALook } from './madeOf.ts';
 import { type Meeting, meeting, threadsFor } from './meeting.ts';
 import { penName, revealWord, shortName } from './name.ts';
 import { type Laid, layNest, type Nest, nestsFor, type Thing, thingsOf } from './nests.ts';
@@ -43,7 +44,7 @@ import { writeNumber } from './numerals.ts';
 import { openingWords } from './opening.ts';
 import { type Part, takenFor, yearsTold } from './parts.ts';
 import { repainted } from './repainted.ts';
-import { type PenMark, type PenWord, writeWord } from './script.ts';
+import { type PenLetter, type PenMark, type PenWord, writeWord } from './script.ts';
 import {
   dateStamp,
   daysOf,
@@ -577,6 +578,7 @@ function relay(set: PhotoSet, fav: Favorite, index: number, room = 2600): void {
     }
     t.w += inked.w;
     t.h = Math.max(t.h, inked.h);
+    if (fav.titles.card) Object.assign(t, cardOf(t));
   }
 
   let y = 0;
@@ -654,12 +656,19 @@ function asLaid(set: PhotoSet): () => void {
   };
 }
 
+/** What a card leaves free round the words on it, both sides together, for each unit of their size (show.css). */
+const CARD = { x: 1, y: 0.74 } as const;
+const cardOf = ({ w, h, size }: { w: number; h: number; size: number }) => ({
+  w: w + size * CARD.x,
+  h: h + size * CARD.y,
+});
+
 /** Between a title and the photos it stands beside. */
 const ASIDE = 130;
 
 /** Its lines, and the room they and the years under them take. */
 function sizeOf(
-  t: PhotoSet['title'],
+  t: Pick<PhotoSet['title'], 'sub'>,
   face: Run,
   { lines, size }: { lines: string[]; size: number },
 ): { lines: string[]; size: number; w: number; h: number } {
@@ -906,24 +915,37 @@ function* place(
     ]);
   const before: Cubic[] = [...(ready > 0 ? [straight(start, [leaves.x, leaves.y])] : []), ...lead];
 
-  // Sharing the letters out: each run of parts with the same favorite gets a few in a row, or each part
+  // Sharing the letters out: each run of parts with the same favorite in the same colors gets a few in a row, or each part
   // when it has colors of its own.
-  const runs: { favorite: Favorite; sets: number[] }[] = [];
-  const oneRun = (a: Favorite, b: Favorite) => a.id === b.id && !inParts(a);
+  const runs: Together[] = [];
+  const oneRun = (a: Favorite, b: Favorite) => alike(a, b) && !inParts(a);
   sets.forEach((_, i) => {
     const f = favs[i] as Favorite;
     const last = runs[runs.length - 1];
     if (last && oneRun(last.favorite, f)) last.sets.push(i);
     else runs.push({ favorite: f, sets: [i] });
   });
-  const letters = word.letters.filter((l) => l.char.trim());
-  // More runs than letters: the part with the fewest photos goes in with the one beside it.
-  const photosOf = (r: (typeof runs)[number]) =>
+  const whole = word.letters.filter((l) => l.char.trim());
+  // Whoever left a part to the look, or has another team in it, finds just that there, however short the name is. A box
+  // with a favorite for the whole story is from before, and stays as it was.
+  const hands = runs.filter((r, i) => !i || !alike((runs[i - 1] as Together).favorite, r.favorite));
+  const letters = story.theme.favoriteId
+    ? whole
+    : inPieces(whole, word.curves, hands.length, X_HEIGHT * scale);
+  // More runs than letters: the part with the fewest photos goes in with the one beside it. Parts the same one draws
+  // do that first, or somebody's soccer would be gone while there is a letter for each color of the party.
+  const photosOf = (r: Together) =>
     r.sets.reduce((s, i) => s + (sets[i] as PhotoSet).part.prints.length, 0);
   while (runs.length > Math.max(letters.length, 1)) {
-    const few = runs.reduce((a, b) => (photosOf(b) < photosOf(a) ? b : a));
+    const goesWith = (r: Together, q: Together | undefined) => q && alike(q.favorite, r.favorite);
+    const same = runs.filter((r, i) => goesWith(r, runs[i - 1]) || goesWith(r, runs[i + 1]));
+    // Then what was left open between two that were chosen; the story still begins and ends as the look's.
+    const open = runs.filter((r, i) => ofALook(r.favorite.id) && i > 0 && i < runs.length - 1);
+    const from = [same, open, runs].find((some) => some.length) as Together[];
+    const few = from.reduce((a, b) => (photosOf(b) < photosOf(a) ? b : a));
     const at = runs.indexOf(few);
-    const into = runs[at === 0 ? 1 : at - 1] as (typeof runs)[number];
+    const next = at === 0 || (same.length > 0 && !goesWith(few, runs[at - 1]));
+    const into = runs[next ? at + 1 : at - 1] as Together;
     into.sets = [...into.sets, ...few.sets].sort((a, b) => a - b);
     runs.splice(at, 1);
     const [before, after] = [runs[at - 1], runs[at]];
@@ -969,8 +991,10 @@ function* place(
       left: prev ? prev.right : null,
       right: to === Number.POSITIVE_INFINITY ? null : rough.at(to).x,
     };
-    // Whoever draws one part after another does so in one go, whatever the colors.
-    if (drawnBy[drawnBy.length - 1]?.id === run.favorite.id) {
+    // Whoever draws one part after another does so in one go, whatever colors the look gives its parts. In another team's
+    // colors it is somebody else.
+    const latest = drawnBy[drawnBy.length - 1];
+    if (latest && alike(latest, run.favorite)) {
       Object.assign(acts[acts.length - 1] as ActPlan, { to: span.to, right: span.right });
     } else {
       acts.push({ favorite: drawnBy.length, ...span });
@@ -1052,6 +1076,16 @@ function* place(
   if (alone) ground.boxes.push(...alone.boxes);
   // A name that shines at the end is read at once: photos hang above it and under it, never between letters.
   if (alone && shines) ground.boxes.push(alone.letters);
+  // Half a letter is narrow, and whoever draws the other half waits by the seam all the while: nothing goes under them.
+  if (letters.length > whole.length)
+    for (const act of acts.slice(1)) {
+      const waits = drawnBy[act.favorite] as Favorite;
+      const [at, h] = [rough.at(act.from), rough.heading(act.from)];
+      const beside = stepAside(waits, scale);
+      ground.boxes.push(
+        standingAt(waits, scale, { x: at.x - h.y * beside, y: at.y + h.x * beside }, 0),
+      );
+    }
   const photosFrom = ground.boxes.length;
 
   // The last view takes in all there is: with each part it can only get wider, and the name smaller in it.
@@ -1322,6 +1356,59 @@ const straight = (a: readonly [number, number], b: readonly [number, number]): C
   b[1],
 ];
 
+/** Parts of the life one after the other that are drawn in one go, and which ones. */
+interface Together {
+  favorite: Favorite;
+  sets: number[];
+}
+
+/** A letter is cut only where its two pieces lie beside each other: less of its width than this is on the other's side. */
+const OVER = 0.4;
+/** And only where either piece is about as wide as an l, which has just enough room for a title: in heights of an x. */
+const PIECE = 0.45;
+
+/**
+ * The letters as they are shared out. A name shorter than all who draw it has some of them cut in two, the ones that
+ * come apart best first: between the humps of an m. Where none does any more, there are fewer than `wanted`.
+ */
+function inPieces(
+  letters: readonly PenLetter[],
+  curves: readonly Cubic[],
+  wanted: number,
+  high: number,
+): readonly PenLetter[] {
+  const out = [...letters];
+  /** From where to where these curves go, near enough: by their ends and the points that pull them. */
+  const spread = (from: number, to: number) => {
+    const xs = curves.slice(from, to + 1).flatMap((c) => [c[0], c[2], c[4]]);
+    return [Math.min(...xs), Math.max(...xs)] as const;
+  };
+  const wideOf = (l: PenLetter) => spread(l.from, l.to)[1] - spread(l.from, l.to)[0];
+  while (out.length < wanted) {
+    const widest = Math.max(...out.map(wideOf));
+    let best: { at: number; curve: number; x: number; cost: number } | undefined;
+    for (const [at, l] of out.entries()) {
+      const [left, right] = spread(l.from, l.to);
+      const wide = right - left;
+      for (let curve = l.from; curve < l.to; curve++) {
+        const x = (curves[curve] as Cubic)[4];
+        const over = Math.max(0, spread(l.from, curve)[1] - spread(curve + 1, l.to)[0]) / wide;
+        // Its ground goes from where the letter before it ends to where it ends itself.
+        const less = Math.min(x - (out[at - 1]?.right ?? left), l.right - x);
+        if (less < PIECE * high || over > OVER) continue;
+        // A wide letter rather than a narrow one, and through its middle.
+        const cost = over + Math.abs(x - (left + right) / 2) / wide - wide / widest;
+        if (!best || cost < best.cost) best = { at, curve, x, cost };
+      }
+    }
+    if (!best) break;
+    const { at, curve, x } = best;
+    const l = out[at] as PenLetter;
+    out.splice(at, 1, { ...l, to: curve, right: x }, { ...l, from: curve + 1, left: x });
+  }
+  return out;
+}
+
 /**
  * Shares the letters out in order, at least one each, so that every ground has the room its photos
  * need and none has far more than its share. `rights` is where each letter ends.
@@ -1503,6 +1590,10 @@ function standsTall(fav: Favorite, scale: number): number {
   const reach = shape.turns === 'points' ? shape.tip[0] - left : shape.tip[1] - top;
   return (reach * size * scale ** 0.6 * 1.15) / Math.max(w, h);
 }
+
+/** How far beside the line whoever draws next waits for it, seen the way it goes: on its left. */
+export const stepAside = ({ runner }: Favorite, scale: number): number =>
+  -(runner.size * 0.62 + 130) * scale ** 0.6;
 
 /** So much of the line somebody with joints needs before the end, such as to gallop up to the last fence. */
 function runUpOf(fav: Favorite, scale: number): number {
@@ -2169,7 +2260,9 @@ function* finish(
   yield;
   // In the last view the parts' titles are larger, and a drawing in the way of that stands a little aside.
   const larger =
-    theme.motion.ending === 'lights-down' ? null : growAtLast(titles, drawings, p, atLast);
+    theme.motion.ending === 'lights-down'
+      ? null
+      : growAtLast(titles, drawings, p, atLast, !story.theme.favoriteId);
   if (larger) {
     const views = new Map(framing);
     const near = sets.map((set, i): [string, Near] => [
@@ -2566,8 +2659,13 @@ function viewOf(
   };
 }
 
-/** What a part's title says, without the small line under it: that is gone in the last view. */
+/** What a part's title says, without the small line under it: that is gone in the last view. A card stays as it is. */
 function lettersOf(t: TitlePlan, fav: Favorite): Box {
+  const { x, y, size, rotationDeg: deg } = t;
+  if (fav.titles.card) {
+    const words = sizeOf({ sub: t.sub ?? '' }, advanceOf(fav), { lines: t.lines, size });
+    return { x, y, deg, ...cardOf(words) };
+  }
   const down = t.sub ? -40 : 0;
   return {
     ...turned({ x: 0, y: down, w: 0, h: 0, deg: 0 }, t.x, t.y, t.rotationDeg),
@@ -2587,20 +2685,35 @@ const drawingBox = (d: Pick<DrawingPlan, 'x' | 'y' | 'size' | 'rotationDeg'>): B
 
 /**
  * Lets the titles of the parts be larger in the last view, where only small drawings lie in the way of any
- * of them. Returns the room they take then.
+ * of them. Returns the room they take then. Each `keeps` to its own ground if that is asked, or it would be white on white
+ * half the way; one with no room for that stays as it is. In a box from before they may run over the edge.
  */
 function growAtLast(
   titles: TitlePlan[],
   drawings: readonly DrawingPlan[],
   p: Placed,
   atLast: readonly Box[],
+  keeps: boolean,
 ): Box[] | null {
-  const parts = titles.filter((t) => t.kind === 'part');
+  const every = titles.filter((t) => t.kind === 'part');
   const favOf = (t: TitlePlan) => p.drawnBy[(p.acts[t.act] as ActPlan).favorite] as Favorite;
   // Beside their photos they are large already, and on a map or a bend they have no room.
   const apart = (t: TitlePlan) =>
     t.beside || favOf(t).titles.enters === 'spaced' || favOf(t).ground.surface === 'map';
-  if (parts.some(apart)) return null;
+  if (every.some(apart)) return null;
+  const onItsOwn = (b: Box, t: TitlePlan) => {
+    const { left, right } = p.acts[t.act] as ActPlan;
+    const { minX, maxX } = boundsOf(b);
+    const over = (left !== null && minX < left + CLOSE) || (right !== null && maxX > right - CLOSE);
+    return !keeps || !over;
+  };
+  const parts = every.filter((t) =>
+    roomToGrow(
+      [lettersOf(t, favOf(t))],
+      (b) => onItsOwn(b, t),
+      () => 0,
+    ),
+  );
   const small = drawings.map(drawingBox);
   const lies = atLast.filter((b) => !parts.some((t) => t.x === b.x && t.y === b.y));
   const ground = new Ground(p.ground.clear);
@@ -2619,8 +2732,11 @@ function growAtLast(
   };
   const room = roomToGrow(
     parts.map((t) => lettersOf(t, favOf(t))),
-    (b, others) =>
-      inside(b) && ground.free([b], CLOSE) && !others.some((o) => boxesTouch(b, o, CLOSE)),
+    (b, others, i) =>
+      inside(b) &&
+      onItsOwn(b, parts[i] as TitlePlan) &&
+      ground.free([b], CLOSE) &&
+      !others.some((o) => boxesTouch(b, o, CLOSE)),
     (b) => small.reduce((sum, d) => sum + (boxesTouch(b, d, CLOSE) ? d.w : 0), 0),
   );
   if (!room) return null;

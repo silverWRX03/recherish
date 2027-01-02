@@ -5,6 +5,7 @@ import { builtSmaller } from '@recherish/table';
 import type { ActPlan, DrawingPlan, Favorite, FavoriteDrawing } from '@recherish/themes';
 import { isSown } from '../real.ts';
 import { box, clipped, corners, put, type Sized, show, sized, style, svg } from './draw.ts';
+import { layFlower } from './flowers.ts';
 import { paintOf } from './made/brushed.ts';
 import { coats, hexOf, TOWARD } from './made/coats.ts';
 import { CutOut, cutColors, cutLines } from './made/cutOut.ts';
@@ -87,6 +88,24 @@ export function buildBeside(stage: Stage): void {
   for (const [i, { picture: name, x, y, rotationDeg, scale }] of (opening.beside ?? []).entries()) {
     const picture = fav.pictures[name];
     if (!picture) continue;
+    if (picture.pressed) {
+      // Turned about the middle of its box.
+      const a = (rotationDeg * Math.PI) / 180;
+      const [left, top, w, h] = picture.box.map((n) => n * scale) as [
+        number,
+        number,
+        number,
+        number,
+      ];
+      const [dx, dy] = [left + w / 2, top + h / 2];
+      layFlower(stage.under, picture.pressed, stage.seed + i, {
+        x: x + dx * Math.cos(a) - dy * Math.sin(a),
+        y: y + dx * Math.sin(a) + dy * Math.cos(a),
+        high: h,
+        deg: rotationDeg,
+      });
+      continue;
+    }
     const place = (much: number) =>
       `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${rotationDeg.toFixed(2)}deg) scale(${much})`;
     if (made) {
@@ -139,7 +158,15 @@ export function buildOpeningPerson(stage: Stage): Drawn | null {
 }
 
 export function buildDrawings(stage: Stage): Drawn {
-  const all = stage.plan.drawings.map((d, i) => {
+  const all = stage.plan.drawings.flatMap((d, i) => {
+    const { pressed } = stage.fav(stage.plan.acts[d.act] as ActPlan).drawings.set[
+      d.name
+    ] as FavoriteDrawing;
+    if (pressed) {
+      const { x, y, size, rotationDeg: deg } = d;
+      layFlower(stage.under, pressed, stage.seed + i * 7919, { x, y, high: size * 0.94, deg });
+      return [];
+    }
     const doodle = buildDrawing(stage, d, i);
     return { ...doodle, chalked: chalkOn(stage, d, doodle.weight, i) };
   });
